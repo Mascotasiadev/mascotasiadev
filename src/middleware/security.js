@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const helmet = require('helmet');
 const cors = require('cors');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 // 1. CABECERAS HTTP SEGURAS (Helmet adaptado a Tailwind, FontAwesome, Fonts y Cloudinary)
 const helmetMiddleware = helmet({

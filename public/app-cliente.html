@@ -3,796 +3,1663 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MascotasIADev - Suite Binacional para Negocios</title>
+    <title>Panel de Gestión · MascotasIADev</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:wght@700;900&family=Nunito:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --brand-primary: #2563eb;
+            --brand-secondary: #0f172a;
+        }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .btn-brand { background-color: var(--brand-primary); color: #ffffff; }
+        .btn-brand:hover { filter: brightness(0.92); }
+        .text-brand { color: var(--brand-primary); }
+        .bg-brand-soft { background-color: color-mix(in srgb, var(--brand-primary) 11%, transparent); }
+        .border-brand { border-color: var(--brand-primary); }
+        .nav-active {
+            background-color: color-mix(in srgb, var(--brand-primary) 12%, transparent);
+            color: var(--brand-primary);
+            font-weight: 700;
+        }
+    </style>
 </head>
-<body class="bg-slate-50 flex flex-col h-screen font-sans overflow-hidden">
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
 
-    <!-- ================================================================= -->
-    <!-- 🚨 BANNER DE SUSPENSIÓN POR FALTA DE PAGO (OCULTO POR DEFECTO)    -->
-    <!-- ================================================================= -->
-    <div id="banner-suspendido" class="hidden bg-red-600 text-white px-6 py-2.5 text-center text-sm font-bold shadow-md z-30 flex justify-center items-center space-x-2">
+    <!-- Contenedor de Toast (Cero alert() de navegador) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[100] space-y-2 max-w-sm"></div>
+
+    <!-- Banner de cuenta suspendida -->
+    <div id="banner-suspendido" class="hidden bg-red-600 text-white px-4 py-2 text-center text-xs font-bold flex items-center justify-center gap-2 shrink-0">
         <i class="fa-solid fa-triangle-exclamation"></i>
-        <span>SERVICIO SUSPENDIDO: Tu agente de IA en WhatsApp está pausado temporalmente. Contacta a soporte administrativo para reactivar tu cuenta.</span>
+        <span>SERVICIO SUSPENDIDO: Tu asistente IA está pausado temporalmente. Contacta a soporte para reactivarlo.</span>
     </div>
 
-    <!-- ================================================================= -->
-    <!-- 🛠️ BARRA DE SIMULACIÓN Y SINCRONIZACIÓN CON MONGODB               -->
-    <!-- ================================================================= -->
-    <div class="bg-slate-900 text-white px-6 py-3 flex justify-between items-center border-b border-slate-700 shadow-lg z-20">
-        <div class="flex items-center space-x-3">
-            <span id="estado-sincronizacion-bd" class="bg-emerald-500 text-slate-950 text-xs font-extrabold px-2.5 py-1 rounded uppercase tracking-wider">Conectado a MongoDB</span>
-            
-            <!-- Selector de País / Motor Fiscal -->
-            <div class="flex items-center space-x-2 bg-slate-800 border border-slate-600 px-3 py-1 rounded-lg">
-                <i class="fa-solid fa-earth-americas text-blue-400 text-xs"></i>
-                <span class="text-xs text-slate-300 font-semibold">Régimen Fiscal:</span>
-                <select id="selectPais" onchange="cambiarConfiguracionFiscal()" class="bg-slate-900 text-amber-400 font-bold text-xs rounded px-2 py-0.5 outline-none border border-slate-700 cursor-pointer">
-                    <option value="EC">🇪🇨 Ecuador (USD $ - IVA 15%)</option>
-                    <option value="CO">🇨🇴 Colombia (COP $ - IVA 19%)</option>
-                </select>
-            </div>
+    <!-- Barra móvil superior -->
+    <header class="lg:hidden bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shrink-0 z-30">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <button onclick="toggleSidebar()" class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <span id="mobile-brand-name" class="font-extrabold text-sm text-slate-800 truncate">Cargando...</span>
         </div>
+        <a id="mobile-portal-link" href="#" target="_blank" class="btn-brand text-[11px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+            <span>Mi Portal</span> <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
+        </a>
+    </header>
 
-        <!-- Interruptores de Módulos (Reflejan lo guardado en el SuperAdmin) -->
-        <div class="flex space-x-6 text-sm font-medium">
-            <label class="flex items-center space-x-2 cursor-pointer hover:text-emerald-400 transition">
-                <input type="checkbox" id="toggleVet" checked onchange="actualizarModulos()" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer">
-                <span>🏥 Módulo Veterinaria</span>
-            </label>
-            <label class="flex items-center space-x-2 cursor-pointer hover:text-purple-400 transition">
-                <input type="checkbox" id="toggleSpa" checked onchange="actualizarModulos()" class="w-4 h-4 accent-purple-500 rounded cursor-pointer">
-                <span>✂️ Módulo Pet Spa</span>
-            </label>
-            <label class="flex items-center space-x-2 cursor-pointer hover:text-amber-400 transition">
-                <input type="checkbox" id="toggleShop" checked onchange="actualizarModulos()" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
-                <span>🛍️ Módulo Pet Shop</span>
-            </label>
-        </div>
-    </div>
+    <!-- Overlay móvil -->
+    <div id="sidebar-overlay" onclick="toggleSidebar()" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-30 lg:hidden"></div>
 
-    <!-- CONTENEDOR PRINCIPAL -->
-    <div class="flex flex-1 overflow-hidden">
+    <div class="flex flex-1 overflow-hidden relative">
 
         <!-- ================================================================= -->
-        <!-- 🧭 MENÚ LATERAL INTELIGENTE (SIDEBAR CAMALEÓN)                    -->
+        <!-- 🧭 SIDEBAR CAMALEÓN CON MARCA BLANCA Y MEDIDOR IA                 -->
         <!-- ================================================================= -->
-        <aside class="w-72 bg-white border-r border-slate-200 flex flex-col justify-between shadow-sm z-10 overflow-y-auto">
-            <div>
-                <!-- Logo, Nombre del Negocio y Etiqueta Fiscal Activa -->
-                <div class="p-6 border-b border-slate-100">
-                    <div class="flex items-center space-x-3">
-                        <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold text-xl shadow-md">
-                            🐾
+        <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 w-72 bg-white border-r border-slate-200 flex flex-col justify-between z-40 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
+            <div class="flex-1 overflow-y-auto">
+                <!-- Cabecera de marca -->
+                <div class="p-5 border-b border-slate-100">
+                    <div class="flex items-center gap-3">
+                        <div id="sidebar-logo-box" class="w-11 h-11 rounded-2xl btn-brand flex items-center justify-center text-white text-lg shadow-sm overflow-hidden shrink-0">
+                            <i class="fa-solid fa-paw"></i>
                         </div>
-                        <div>
-                            <h2 id="ui-nombre-negocio" class="font-bold text-slate-800 leading-tight">Cargando negocio...</h2>
-                            <span id="ui-estado-ia" class="text-xs text-emerald-600 font-semibold flex items-center mt-0.5">
-                                <span class="w-2 h-2 bg-emerald-500 rounded-full mr-1.5 animate-pulse"></span> IA Conectada a WhatsApp
+                        <div class="min-w-0 flex-1">
+                            <h2 id="ui-nombre-negocio" class="font-extrabold text-slate-900 text-sm leading-tight truncate">Cargando...</h2>
+                            <span id="ui-estado-ia" class="text-[11px] text-emerald-600 font-semibold flex items-center mt-0.5">
+                                <span class="w-2 h-2 bg-emerald-500 rounded-full mr-1.5 animate-pulse"></span> IA Online
                             </span>
                         </div>
                     </div>
-                    <!-- Insignia Fiscal Dinámica -->
-                    <div id="badge-fiscal" class="mt-3 bg-slate-100 border border-slate-200 rounded-lg px-3 py-1.5 text-xs flex justify-between items-center font-semibold text-slate-700">
-                        <span>🇪🇨 SRI Ecuador</span>
-                        <span class="text-blue-600 font-bold">USD ($) · IVA 15%</span>
+
+                    <!-- Insignia Fiscal -->
+                    <div id="badge-fiscal" class="mt-3.5 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2 text-[11px] flex justify-between items-center font-semibold text-slate-700">
+                        <span>Cargando país...</span>
+                    </div>
+
+                    <!-- MEDIDOR VISUAL DE CONSUMO DE IA -->
+                    <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <div class="flex justify-between items-center text-[11px] mb-1.5">
+                            <span class="font-bold text-slate-600 flex items-center gap-1.5">
+                                <i class="fa-solid fa-sparkles text-brand"></i> Chats IA (Mes)
+                            </span>
+                            <span id="ia-meter-text" class="font-extrabold text-slate-800">0 / 400</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                            <div id="ia-meter-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                        <p id="ia-meter-hint" class="text-[10px] text-slate-500 mt-1.5 leading-snug">
+                            Plan Emprendedor · Reinicio automático mensual.
+                        </p>
                     </div>
                 </div>
 
                 <!-- Navegación -->
-                <nav class="p-4 space-y-1 text-sm">
-                    
-                    <!-- SECCIÓN 1: CORE (SIEMPRE VISIBLE) -->
-                    <p class="px-3 text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 mt-1">General & Ventas</p>
-                    <button onclick="mostrarVista('vista-crm', this)" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg bg-blue-50 text-blue-700 font-semibold transition">
-                        <i class="fa-solid fa-users-viewfinder w-5 text-center"></i>
+                <nav class="p-3.5 space-y-1 text-xs">
+                    <p class="px-3 pt-1 pb-1.5 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Operación Diaria</p>
+
+                    <button onclick="mostrarVista('vista-resumen', this)" class="nav-btn nav-active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition cursor-pointer">
+                        <i class="fa-solid fa-sun w-4 text-center"></i>
+                        <span>Tablero "Buenos Días"</span>
+                    </button>
+
+                    <button onclick="mostrarVista('vista-catalogo', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                        <i class="fa-solid fa-tags w-4 text-center"></i>
+                        <span>Catálogo 360° y Tiempos</span>
+                    </button>
+
+                    <button onclick="mostrarVista('vista-crm', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                        <i class="fa-solid fa-users-viewfinder w-4 text-center"></i>
                         <span>CRM Prospectos (IA)</span>
-                    </button>
-                    <!-- 👇 NUEVO BOTÓN: Catálogo y Tiempos de IA 👇 -->
-                    <button onclick="mostrarVista('vista-catalogo', this)" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-100 transition">
-                        <i class="fa-solid fa-clock-rotate-left w-5 text-center"></i>
-                        <span>Catálogo y Tiempos</span>
-                    </button>
-                    <button onclick="mostrarVista('vista-campanas', this)" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-100 transition">
-                        <i class="fa-solid fa-bullhorn w-5 text-center"></i>
-                        <span>Campañas WhatsApp</span>
+                        <span id="badge-leads-count" class="ml-auto bg-brand-soft text-brand font-bold px-2 py-0.5 rounded-full text-[10px]">0</span>
                     </button>
 
-                    <!-- SECCIÓN 2: MÓDULO VETERINARIA -->
-                    <div id="menu-vet" class="pt-4">
-                        <p class="px-3 text-xs font-bold text-emerald-600 uppercase tracking-wider mb-2 flex items-center justify-between">
-                            <span>🏥 Clínica Veterinaria</span>
-                        </p>
-                        <button onclick="mostrarVista('vista-vet-agenda', this)" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition">
-                            <i class="fa-solid fa-stethoscope w-5 text-center text-emerald-600"></i>
-                            <span>Consultas y Triaje IA</span>
-                        </button>
-                        <button onclick="mostrarVista('vista-vet-vacunas', this)" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition">
-                            <i class="fa-solid fa-syringe w-5 text-center text-emerald-600"></i>
-                            <span>Alertas de Vacunación</span>
-                        </button>
-                    </div>
+                    <p class="px-3 pt-4 pb-1.5 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Personalización & Control</p>
 
-                    <!-- SECCIÓN 3: MÓDULO PET SPA -->
-                    <div id="menu-spa" class="pt-4">
-                        <p class="px-3 text-xs font-bold text-purple-600 uppercase tracking-wider mb-2">✂️ Peluquería & Spa</p>
-                        <button onclick="mostrarVista('vista-spa-monitor', this)" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-purple-50 hover:text-purple-700 transition">
-                            <i class="fa-solid fa-bath w-5 text-center text-purple-600"></i>
-                            <span>Monitor de Peluquería</span>
-                        </button>
-                        <button onclick="mostrarVista('vista-spa-tarifas', this)" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-purple-50 hover:text-purple-700 transition">
-                            <i class="fa-solid fa-tags w-5 text-center text-purple-600"></i>
-                            <span>Tarifario por Razas</span>
-                        </button>
-                    </div>
+                    <button id="nav-branding" onclick="mostrarVista('vista-branding', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                        <i class="fa-solid fa-palette w-4 text-center"></i>
+                        <span>Marca Blanca & Portal</span>
+                    </button>
 
-                    <!-- SECCIÓN 4: MÓDULO PET SHOP -->
-                    <div id="menu-shop" class="pt-4">
-                        <p class="px-3 text-xs font-bold text-amber-600 uppercase tracking-wider mb-2">🛍️ Pet Shop & Tienda</p>
-                        <button onclick="mostrarVista('vista-shop-pedidos', this)" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition">
-                            <i class="fa-solid fa-motorcycle w-5 text-center text-amber-600"></i>
-                            <span>Pedidos a Domicilio</span>
-                        </button>
-                        <button onclick="mostrarVista('vista-shop-inventario', this)" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition">
-                            <i class="fa-solid fa-boxes-stacked w-5 text-center text-amber-600"></i>
-                            <span>Catálogo y Stock (IA)</span>
-                        </button>
-                    </div>
+                    <button id="nav-equipo" onclick="mostrarVista('vista-equipo', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                        <i class="fa-solid fa-user-shield w-4 text-center"></i>
+                        <span>Equipo y Roles</span>
+                    </button>
 
-                    <!-- SECCIÓN 5: CONEXIÓN ERP Y CONFIGURACIÓN -->
-                    <div class="pt-4 border-t border-slate-100 mt-4">
-                        <p class="px-3 text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Puente Tecnológico</p>
-                        <button onclick="mostrarVista('vista-erp', this)" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-100 transition">
-                            <i class="fa-solid fa-plug-circle-bolt w-5 text-center text-blue-600"></i>
-                            <span>Sincronizar con mi ERP</span>
-                        </button>
-                        <button onclick="mostrarVista('vista-ia', this)" class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-100 transition">
-                            <i class="fa-solid fa-robot w-5 text-center text-slate-500"></i>
-                            <span>Entrenar a mi IA</span>
-                        </button>
+                    <button id="nav-whatsapp" onclick="mostrarVista('vista-whatsapp', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                        <i class="fa-brands fa-whatsapp w-4 text-center text-emerald-600"></i>
+                        <span>Canal WhatsApp & Pagos</span>
+                    </button>
+
+                    <!-- Indicador de módulos activos -->
+                    <div class="mt-4 pt-4 border-t border-slate-100 px-3">
+                        <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Módulos Activos</p>
+                        <div id="chips-modulos-activos" class="flex flex-wrap gap-1.5"></div>
                     </div>
                 </nav>
             </div>
 
-            <!-- Pie de barra lateral -->
-            <div class="p-4 border-t border-slate-100 bg-slate-50 text-xs text-slate-500 flex justify-between items-center">
-                <span>ID: <strong id="ui-tenant-id" class="font-mono text-slate-700">1433813413148961</strong></span>
-                <span class="font-bold text-blue-600">MascotasIADev</span>
+            <!-- Pie de usuario y cierre de sesión -->
+            <div class="p-4 border-t border-slate-100 bg-slate-50/80 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p id="ui-user-name" class="text-xs font-bold text-slate-800 truncate">Usuario</p>
+                        <p id="ui-user-rol" class="text-[10px] text-slate-500 uppercase font-semibold tracking-wide">-</p>
+                    </div>
+                    <button onclick="cerrarSesion()" title="Cerrar Sesión" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-red-600 hover:border-red-200 flex items-center justify-center transition cursor-pointer">
+                        <i class="fa-solid fa-right-from-bracket text-xs"></i>
+                    </button>
+                </div>
+                <a id="btn-volver-hq" href="/superadmin" class="hidden w-full text-center text-[11px] font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 py-1.5 rounded-lg transition">
+                    <i class="fa-solid fa-crown mr-1"></i> Volver a SuperAdmin HQ
+                </a>
             </div>
         </aside>
 
         <!-- ================================================================= -->
-        <!-- 🖥️ ÁREA DE CONTENIDO DINÁMICO (LAS PANTALLAS)                     -->
+        <!-- 🖥️ CONTENIDO PRINCIPAL                                            -->
         <!-- ================================================================= -->
-        <main class="flex-1 overflow-y-auto p-8 bg-slate-50">
+        <main class="flex-1 overflow-y-auto p-5 sm:p-8">
 
-            <!-- 1. VISTA CRM (CORE) -->
-            <section id="vista-crm">
-                <div class="flex justify-between items-center mb-6">
+            <!-- 1. TABLERO "BUENOS DÍAS" -->
+            <section id="vista-resumen" class="space-y-6 max-w-6xl mx-auto">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                        <h1 class="text-2xl font-bold text-slate-800">CRM de Prospectos Capturados</h1>
-                        <p class="text-sm text-slate-500">Clientes atendidos por tu IA en WhatsApp que solicitaron atención o servicios.</p>
+                        <h1 id="saludo-buenos-dias" class="text-2xl font-extrabold text-slate-900">¡Buenos días! ☀️</h1>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Resumen en vivo de tu negocio conectado a MongoDB Atlas.</p>
                     </div>
-                    <button onclick="cargarLeadsReales()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm transition flex items-center space-x-2">
-                        <i class="fa-solid fa-rotate"></i>
-                        <span>Sincronizar Leads de este Negocio</span>
-                    </button>
-                </div>
-
-                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
-                                <th class="p-4">Cliente / WhatsApp</th>
-                                <th class="p-4">Resumen de la IA</th>
-                                <th class="p-4">Estado del Embudo</th>
-                                <th class="p-4">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabla-crm-body" class="divide-y divide-slate-100 text-sm">
-                            <tr>
-                                <td colspan="4" class="p-6 text-center text-slate-400">Cargando prospectos del negocio...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-
-            <!-- 👇 NUEVA VISTA: CATÁLOGO DE SERVICIOS Y TIEMPOS 👇 -->
-            <section id="vista-catalogo" class="hidden animate-fade-in">
-                <div class="flex justify-between items-center mb-6">
-                    <div>
-                        <h1 class="text-2xl font-bold text-slate-800">Catálogo y Tiempos de IA</h1>
-                        <p class="text-sm text-slate-500">Define cuánto duran tus servicios para que la IA agende sin cruzar horarios.</p>
-                    </div>
-                    <button onclick="abrirModalServicio()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm transition flex items-center space-x-2 cursor-pointer">
-                        <i class="fa-solid fa-plus"></i>
-                        <span>Nuevo Servicio</span>
-                    </button>
-                </div>
-
-                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200 tracking-wider">
-                                <th class="p-4 font-semibold">Servicio / Módulo</th>
-                                <th class="p-4 font-semibold">Precio Base</th>
-                                <th class="p-4 font-semibold">Duración (Minutos)</th>
-                                <th class="p-4 font-semibold text-right">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
-                            <!-- Ejemplo Pet Spa -->
-                            <tr class="hover:bg-slate-50 transition">
-                                <td class="p-4">
-                                    <div class="font-bold text-slate-800">Baño Raza Grande / Deslanado</div>
-                                    <div class="text-xs text-purple-600 font-bold mt-1">MÓDULO PET SPA</div>
-                                </td>
-                                <td class="p-4">$ 25.00</td>
-                                <td class="p-4">
-                                    <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded font-mono text-xs font-bold">120 min</span>
-                                </td>
-                                <td class="p-4 text-right">
-                                    <button class="text-slate-400 hover:text-blue-600 transition"><i class="fa-solid fa-pen"></i> Editar</button>
-                                </td>
-                            </tr>
-                            <!-- Ejemplo Veterinaria -->
-                            <tr class="hover:bg-slate-50 transition">
-                                <td class="p-4">
-                                    <div class="font-bold text-slate-800">Consulta de Rutina</div>
-                                    <div class="text-xs text-emerald-600 font-bold mt-1">MÓDULO VETERINARIA</div>
-                                </td>
-                                <td class="p-4">$ 35.00</td>
-                                <td class="p-4">
-                                    <span class="bg-emerald-100 text-emerald-800 px-2 py-1 rounded font-mono text-xs font-bold">45 min</span>
-                                </td>
-                                <td class="p-4 text-right">
-                                    <button class="text-slate-400 hover:text-blue-600 transition"><i class="fa-solid fa-pen"></i> Editar</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-
-            <!-- 2. VISTA MONITOR PET SPA (EL BOTÓN MÁGICO) -->
-            <section id="vista-spa-monitor" class="hidden">
-                <div class="mb-6">
-                    <span class="bg-purple-100 text-purple-700 text-xs font-bold px-2.5 py-1 rounded-full">Módulo Pet Spa</span>
-                    <h1 class="text-2xl font-bold text-slate-800 mt-2">Monitor de Peluquería en Vivo</h1>
-                    <p class="text-sm text-slate-500">Cambia el estado de la mascota para que la IA le avise automáticamente al dueño por WhatsApp con el total a pagar en su moneda local.</p>
-                </div>
-
-                <div id="contenedor-tarjetas-spa" class="grid grid-cols-2 gap-6"></div>
-            </section>
-
-            <!-- 3. VISTA TARIFARIO PET SPA (CON CÁLCULO DE IVA LOCAL) -->
-            <section id="vista-spa-tarifas" class="hidden">
-                <div class="mb-6">
-                    <span class="bg-purple-100 text-purple-700 text-xs font-bold px-2.5 py-1 rounded-full">Módulo Pet Spa · Motor Fiscal</span>
-                    <h1 class="text-2xl font-bold text-slate-800 mt-2">Tarifario por Raza y Tamaño (Cotizador de IA)</h1>
-                    <p class="text-sm text-slate-500">Estos son los precios exactos que tu agente de WhatsApp entrega cuando un cliente pregunta cuánto cuesta un baño.</p>
-                </div>
-
-                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                    <table class="w-full text-left">
-                        <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b">
-                            <tr>
-                                <th class="p-4">Servicio de Grooming</th>
-                                <th class="p-4">Precio Base (Sin IVA)</th>
-                                <th class="p-4">Impuesto Aplicable</th>
-                                <th class="p-4">Precio Final (Informado por IA)</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabla-spa-tarifas" class="divide-y text-sm"></tbody>
-                    </table>
-                </div>
-            </section>
-
-            <!-- 4. VISTA VETERINARIA: ALERTAS DE VACUNACIÓN -->
-            <section id="vista-vet-vacunas" class="hidden">
-                <div class="mb-6 flex justify-between items-end">
-                    <div>
-                        <span class="bg-emerald-100 text-emerald-700 text-xs font-bold px-2.5 py-1 rounded-full">Módulo Clínica Veterinaria</span>
-                        <h1 class="text-2xl font-bold text-slate-800 mt-2">Recordatorios Automáticos de Vacunación y Desparasitación</h1>
-                        <p class="text-sm text-slate-500">Pacientes leídos desde tu ERP cuya vacuna vence esta semana. Los servicios médicos veterinarios aplican tarifa Exenta (0% IVA).</p>
-                    </div>
-                    <button onclick="alert('🚀 La IA ha enviado 2 recordatorios personalizados por WhatsApp ofreciendo agendar turno médico.')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-lg font-bold text-sm shadow transition">
-                        🤖 Disparar Recordatorios con IA Ahora
-                    </button>
-                </div>
-
-                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                    <table class="w-full text-left">
-                        <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b">
-                            <tr>
-                                <th class="p-4">Paciente (Mascota)</th>
-                                <th class="p-4">Propietario</th>
-                                <th class="p-4">Vacuna / Dosis Pendiente</th>
-                                <th class="p-4">Valor Consulta (Exento 0%)</th>
-                                <th class="p-4">Vencimiento</th>
-                                <th class="p-4">Estado IA</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabla-vet-vacunas" class="divide-y text-sm"></tbody>
-                    </table>
-                </div>
-            </section>
-
-            <!-- 5. VISTA PET SHOP: INVENTARIO SINCRONIZADO (GRAVADOS VS EXENTOS) -->
-            <section id="vista-shop-inventario" class="hidden">
-                <div class="mb-6 flex justify-between items-end">
-                    <div>
-                        <span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-full">Módulo Pet Shop · Regla Tributaria</span>
-                        <h1 class="text-2xl font-bold text-slate-800 mt-2">Catálogo e Inventario en Tiempo Real para la IA</h1>
-                        <p class="text-sm text-slate-500">El sistema distingue automáticamente entre Medicinas/Alimentos Exentos (0%) y Accesorios Gravados (<span id="texto-iva-shop">15%</span>).</p>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                    <table class="w-full text-left">
-                        <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b">
-                            <tr>
-                                <th class="p-4">SKU / ERP</th>
-                                <th class="p-4">Producto</th>
-                                <th class="p-4">Base</th>
-                                <th class="p-4">Régimen IVA</th>
-                                <th class="p-4">PVP Final (IA)</th>
-                                <th class="p-4">Stock</th>
-                                <th class="p-4">Acción de la IA</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabla-shop-inventario" class="divide-y text-sm"></tbody>
-                    </table>
-                </div>
-            </section>
-
-            <!-- 6. VISTA PUENTE TECNOLÓGICO: CONEXIÓN ERP -->
-            <section id="vista-erp" class="hidden">
-                <div class="mb-6">
-                    <span class="bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-full">Integración sin Fricción</span>
-                    <h1 class="text-2xl font-bold text-slate-800 mt-2">Centro de Sincronización con tu Software Actual (ERP)</h1>
-                    <p class="text-sm text-slate-500">Tu método actual configurado es: <strong id="ui-metodo-erp" class="text-blue-600">Cargando...</strong></p>
-                </div>
-
-                <div class="grid grid-cols-2 gap-6">
-                    <div class="bg-white p-6 rounded-xl shadow-sm border-2 border-dashed border-blue-300 flex flex-col justify-between items-center text-center">
-                        <div class="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center text-2xl mb-4">
-                            <i class="fa-solid fa-file-excel"></i>
-                        </div>
-                        <h3 class="text-lg font-bold text-slate-800">Nivel 1: Subida Rápida de Excel / CSV</h3>
-                        <p class="text-xs text-slate-500 mt-2 mb-6">Exporta el listado de productos (con su columna de IVA 0% o Gravado) o carnet de vacunas desde tu programa actual y suéltalo aquí.</p>
-                        <button onclick="alert('📂 Simulación: Archivo Excel procesado. Productos e impuestos actualizados en MongoDB.')" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg transition">
-                            Seleccionar archivo de mi computadora
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <button onclick="copiarEnlacePortal()" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-2 cursor-pointer">
+                            <i class="fa-regular fa-copy text-brand"></i> Copiar Enlace Portal
                         </button>
+                        <a id="btn-abrir-portal" href="#" target="_blank" class="btn-brand px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-2">
+                            <i class="fa-solid fa-store"></i> Ver Mi Portal Público ↗
+                        </a>
                     </div>
+                </div>
 
-                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between">
-                        <div>
-                            <div class="flex justify-between items-center mb-4">
-                                <h3 class="text-lg font-bold text-slate-800">Nivel 2: Conexión Automática vía API</h3>
-                                <span class="bg-emerald-100 text-emerald-700 text-xs font-bold px-2 py-1 rounded">Tiempo Real</span>
+                <!-- KPIs del día -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-[11px] font-bold text-slate-400 uppercase">Citas de Hoy</p>
+                                <p id="kpi-citas-hoy" class="text-3xl font-extrabold text-slate-900 mt-1">0</p>
                             </div>
-                            <p class="text-xs text-slate-500 mb-4">Compatible con sistemas líderes en Ecuador (EC) y Colombia (CO).</p>
-                            
-                            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Selecciona tu Sistema Contable / Clínico:</label>
-                            <select class="w-full border border-slate-300 rounded-lg p-2 text-sm mb-3 outline-none">
-                                <option>🇪🇨 Contífico / Perseo (Ecuador - SRI)</option>
-                                <option>🇨🇴 Siigo / Alegra (Colombia - DIAN)</option>
-                                <option>🏥 Qvet / OkVet / VetPraxis (Software Clínico)</option>
-                                <option>📊 Google Sheets (Hoja de Cálculo en vivo)</option>
-                            </select>
-
-                            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Pega tu Token / API Key del ERP:</label>
-                            <input type="password" value="************************" class="w-full border border-slate-300 rounded-lg p-2 text-sm mb-4 outline-none">
+                            <div class="w-10 h-10 rounded-xl bg-brand-soft text-brand flex items-center justify-center"><i class="fa-regular fa-calendar-check"></i></div>
                         </div>
-                        <button onclick="alert('🔌 ¡Conexión verificada! Tu IA ahora lee precios e impuestos directamente de tu sistema contable.')" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 rounded-lg transition">
-                            Guardar y Sincronizar Ahora
+                        <p class="text-[11px] text-slate-400 mt-2">Agendadas en hora local (UTC-5)</p>
+                    </div>
+
+                    <div class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-[11px] font-bold text-slate-400 uppercase">Prospectos IA</p>
+                                <p id="kpi-total-leads" class="text-3xl font-extrabold text-emerald-600 mt-1">0</p>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-user-plus"></i></div>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-2">Capturados automáticamente 24/7</p>
+                    </div>
+
+                    <div class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-[11px] font-bold text-slate-400 uppercase">Catálogo Activo</p>
+                                <p id="kpi-total-catalogo" class="text-3xl font-extrabold text-slate-900 mt-1">0</p>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><i class="fa-solid fa-boxes-stacked"></i></div>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-2">Ítems que tu IA ya cotiza</p>
+                    </div>
+
+                    <div class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-[11px] font-bold text-slate-400 uppercase">Stock Crítico</p>
+                                <p id="kpi-stock-critico" class="text-3xl font-extrabold text-amber-600 mt-1">0</p>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-2">Productos por agotarse</p>
+                    </div>
+                </div>
+
+                <!-- Tarjeta enlace público + Citas de hoy -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-extrabold text-sm text-slate-800 flex items-center gap-2">
+                                <i class="fa-regular fa-clock text-brand"></i> Agenda de Hoy
+                            </h3>
+                            <button onclick="cargarResumen()" class="text-xs font-bold text-brand hover:underline cursor-pointer">Actualizar</button>
+                        </div>
+                        <div id="lista-citas-hoy" class="space-y-2.5 text-sm">
+                            <p class="text-xs text-slate-400 text-center py-6">Cargando citas de hoy...</p>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-5 space-y-4">
+                        <div class="rounded-2xl p-5 text-white shadow-md" style="background: linear-gradient(135deg, var(--brand-primary), var(--brand-secondary));">
+                            <span class="text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2.5 py-1 rounded-full">Tu Mini-App Propia</span>
+                            <h3 class="text-lg font-extrabold mt-2.5">Comparte tu enlace en Instagram y WhatsApp</h3>
+                            <p class="text-xs text-white/85 mt-1 leading-relaxed">Tus clientes cotizan, ven tus precios reales y agendan 24/7 sin que pagues costos por mensaje de Meta.</p>
+                            <div class="mt-4 bg-black/25 rounded-xl px-3 py-2 text-xs font-mono truncate" id="card-url-portal">/c/...</div>
+                            <div class="mt-3 flex gap-2">
+                                <button onclick="copiarEnlacePortal()" class="flex-1 bg-white text-slate-900 font-bold py-2 rounded-xl text-xs hover:bg-slate-100 transition cursor-pointer">
+                                    Copiar Enlace
+                                </button>
+                                <button onclick="irAVista('vista-branding')" class="flex-1 bg-white/15 hover:bg-white/25 text-white font-bold py-2 rounded-xl text-xs transition cursor-pointer">
+                                    Personalizar 🎨
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs">
+                            <h4 class="font-extrabold text-xs uppercase tracking-wider text-slate-400 mb-3">Primeros Pasos Rápidos</h4>
+                            <div class="space-y-2 text-xs">
+                                <button onclick="irAVista('vista-catalogo')" class="w-full text-left p-2.5 rounded-xl hover:bg-slate-50 border border-slate-100 flex items-center justify-between cursor-pointer">
+                                    <span class="font-semibold text-slate-700"><i class="fa-solid fa-wand-magic-sparkles text-purple-600 mr-2"></i>Cargar servicios base en 1 clic</span>
+                                    <i class="fa-solid fa-chevron-right text-slate-400 text-[10px]"></i>
+                                </button>
+                                <button onclick="irAVista('vista-branding')" class="w-full text-left p-2.5 rounded-xl hover:bg-slate-50 border border-slate-100 flex items-center justify-between cursor-pointer">
+                                    <span class="font-semibold text-slate-700"><i class="fa-solid fa-image text-blue-600 mr-2"></i>Subir tu logo y elegir colores</span>
+                                    <i class="fa-solid fa-chevron-right text-slate-400 text-[10px]"></i>
+                                </button>
+                                <button onclick="toggleChatSimulador()" class="w-full text-left p-2.5 rounded-xl hover:bg-slate-50 border border-slate-100 flex items-center justify-between cursor-pointer">
+                                    <span class="font-semibold text-slate-700"><i class="fa-solid fa-robot text-emerald-600 mr-2"></i>Probar tu asistente IA ahora</span>
+                                    <i class="fa-solid fa-chevron-right text-slate-400 text-[10px]"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. CATÁLOGO 360° REAL EN MONGODB -->
+            <section id="vista-catalogo" class="hidden space-y-6 max-w-6xl mx-auto">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-extrabold text-slate-900">Catálogo 360° y Tiempos de IA</h1>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Todo lo que guardes aquí se inyecta automáticamente a tu portal público y a tu recepcionista IA.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2.5">
+                        <button onclick="cargarPlantillasBase()" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-wand-magic-sparkles text-purple-600"></i> Plantillas 1-Clic
+                        </button>
+                        <button onclick="abrirModalCatalogo()" class="btn-brand px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-plus"></i> Nuevo Servicio / Producto
                         </button>
                     </div>
                 </div>
-            </section>
 
-            <!-- 7. VISTA ENTRENAR A MI IA -->
-            <section id="vista-ia" class="hidden">
-                <div class="mb-6">
-                    <span class="bg-slate-200 text-slate-800 text-xs font-bold px-2.5 py-1 rounded-full">Cerebro Conversacional</span>
-                    <h1 class="text-2xl font-bold text-slate-800 mt-2">Personalidad, Reglas Tributarias y Medios de Pago de tu IA</h1>
-                    <p class="text-sm text-slate-500">Así es como tu asistente virtual cobrará y presentará los precios en WhatsApp según tu país.</p>
-                </div>
-
-                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4 max-w-2xl">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Regla Fiscal inyectada automáticamente al Prompt de Gemini:</label>
-                        <div id="prompt-fiscal-ia" class="bg-slate-900 text-emerald-400 font-mono text-xs p-4 rounded-lg"></div>
+                <!-- Filtros -->
+                <div class="bg-white border border-slate-200/80 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex flex-wrap gap-1.5">
+                        <button onclick="filtrarCatalogo('todos', this)" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-bold btn-brand cursor-pointer">Todos</button>
+                        <button onclick="filtrarCatalogo('veterinaria', this)" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 cursor-pointer">🏥 Veterinaria</button>
+                        <button onclick="filtrarCatalogo('spa', this)" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 cursor-pointer">✂️ Pet Spa</button>
+                        <button onclick="filtrarCatalogo('shop', this)" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 cursor-pointer">🛍️ Pet Shop</button>
+                        <button onclick="filtrarCatalogo('guarderia', this)" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 cursor-pointer">🏡 Guardería</button>
                     </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Cuentas Bancarias que la IA enviará para cerrar ventas:</label>
-                        <textarea id="bancos-ia" rows="3" class="w-full border border-slate-300 rounded-lg p-3 text-sm text-slate-700 outline-none"></textarea>
+                    <div class="relative sm:w-64">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                        <input id="cat-search" type="text" oninput="renderizarCatalogo()" placeholder="Buscar por nombre o sinónimo..."
+                            class="w-full border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-xs outline-none focus:border-blue-500">
                     </div>
                 </div>
+
+                <!-- Tabla real -->
+                <div class="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse min-w-[780px]">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                                    <th class="p-4">Servicio / Producto</th>
+                                    <th class="p-4">Base & IVA</th>
+                                    <th class="p-4">PVP Final (IA)</th>
+                                    <th class="p-4">Duración / Stock</th>
+                                    <th class="p-4 text-right">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla-catalogo-body" class="divide-y divide-slate-100 text-sm">
+                                <tr><td colspan="5" class="p-8 text-center text-slate-400 text-xs">Cargando catálogo desde MongoDB...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </section>
 
-            <!-- VISTAS COMPLEMENTARIAS -->
-            <section id="vista-campanas" class="hidden">
-                <h1 class="text-2xl font-bold text-slate-800">📢 Creador de Campañas Masivas por WhatsApp</h1>
-                <p class="text-slate-500 mt-2">Envía promociones segmentadas a dueños de perros o gatos con precios en tu moneda local.</p>
-            </section>
-            <section id="vista-vet-agenda" class="hidden">
-                <h1 class="text-2xl font-bold text-slate-800">🩺 Agenda Médica y Triaje de Urgencias</h1>
-                <p class="text-slate-500 mt-2">Citas médicas agendadas automáticamente por el bot receptor.</p>
-            </section>
-            <section id="vista-shop-pedidos" class="hidden">
-                <h1 class="text-2xl font-bold text-slate-800">🛵 Comanda de Pedidos a Domicilio</h1>
-                <p class="text-slate-500 mt-2">Órdenes pagadas por transferencia listas para despachar en moto.</p>
+            <!-- 3. ESTUDIO DE MARCA BLANCA + VISTA PREVIA EN CELULAR -->
+            <section id="vista-branding" class="hidden space-y-6 max-w-6xl mx-auto">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-extrabold text-slate-900">Estudio de Marca Blanca</h1>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Personaliza tu logo, colores, fuentes y distribución visual del portal público <span id="lbl-slug-actual" class="font-mono font-bold text-brand"></span>.</p>
+                    </div>
+                    <button id="btn-guardar-branding" onclick="guardarConfiguracionTienda()" class="btn-brand px-5 py-2.5 rounded-xl text-xs font-bold shadow-md transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-floppy-disk"></i> Guardar Cambios en Vivo
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                    <!-- Controles (7 columnas) -->
+                    <div class="xl:col-span-7 space-y-5">
+
+                        <!-- Logo con compresión automática WebP -->
+                        <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-4">
+                            <h3 class="font-extrabold text-sm text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-image text-brand"></i> 1. Logotipo de tu Negocio
+                            </h3>
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                                <div id="branding-logo-preview" class="w-20 h-20 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0 text-slate-400 text-2xl">
+                                    <i class="fa-solid fa-paw"></i>
+                                </div>
+                                <div class="flex-1 space-y-2">
+                                    <div class="flex flex-wrap gap-2">
+                                        <label class="btn-brand px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-2">
+                                            <i class="fa-solid fa-upload"></i> Subir Imagen (PNG/JPG/WebP)
+                                            <input type="file" id="input-logo-file" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="procesarLogoWebP(this)">
+                                        </label>
+                                        <button type="button" onclick="quitarLogo()" class="bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-600 px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer">
+                                            Quitar
+                                        </button>
+                                    </div>
+                                    <p id="logo-size-info" class="text-[11px] text-slate-400">Se comprime automáticamente en tu navegador a WebP ultraligero (&lt;30 KB). Archivos SVG bloqueados por seguridad.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Colores y Paletas -->
+                        <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-4">
+                            <h3 class="font-extrabold text-sm text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-droplet text-brand"></i> 2. Colores Corporativos
+                            </h3>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="aplicarPaleta('#2563eb','#0f172a')" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 cursor-pointer">🔵 Azul Clínico</button>
+                                <button type="button" onclick="aplicarPaleta('#059669','#064e3b')" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer">🟢 Verde Natura</button>
+                                <button type="button" onclick="aplicarPaleta('#7c3aed','#3b0764')" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200 cursor-pointer">🟣 Morado Spa</button>
+                                <button type="button" onclick="aplicarPaleta('#ea580c','#431407')" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-orange-50 text-orange-700 border border-orange-200 cursor-pointer">🟠 Terracota Pet</button>
+                                <button type="button" onclick="aplicarPaleta('#e11d48','#4c0519')" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 cursor-pointer">🔴 Coral Boutique</button>
+                                <button type="button" onclick="aplicarPaleta('#18181b','#09090b')" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-800 border border-slate-300 cursor-pointer">⚫ Minimal Negro</button>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4 pt-1">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Color Principal (Botones)</label>
+                                    <div class="flex items-center gap-2 border border-slate-200 rounded-xl p-1.5">
+                                        <input type="color" id="b-color-primario" value="#2563eb" oninput="actualizarVistaPrevia()" class="w-9 h-8 rounded-lg cursor-pointer border-0">
+                                        <span id="hex-primario" class="text-xs font-mono font-bold text-slate-600">#2563eb</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Color Secundario (Acentos)</label>
+                                    <div class="flex items-center gap-2 border border-slate-200 rounded-xl p-1.5">
+                                        <input type="color" id="b-color-secundario" value="#0f172a" oninput="actualizarVistaPrevia()" class="w-9 h-8 rounded-lg cursor-pointer border-0">
+                                        <span id="hex-secundario" class="text-xs font-mono font-bold text-slate-600">#0f172a</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Fondo, Tipografía y Distribución -->
+                        <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-5">
+                            <h3 class="font-extrabold text-sm text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-layer-group text-brand"></i> 3. Estilo de Fondo, Fuente y Distribución
+                            </h3>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">Tema de Fondo</label>
+                                    <select id="b-tema-fondo" onchange="actualizarVistaPrevia()" class="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-semibold outline-none bg-slate-50">
+                                        <option value="claro">⚪ Blanco Puro (Clínico y Limpio)</option>
+                                        <option value="calido">🟡 Crema Cálido (Boutique / Spa)</option>
+                                        <option value="oscuro">⚫ Modo Oscuro Elegante</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">Tipografía (Fuente)</label>
+                                    <select id="b-fuente" onchange="actualizarVistaPrevia()" class="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-semibold outline-none bg-slate-50">
+                                        <option value="moderna">Moderna y Limpia (Plus Jakarta)</option>
+                                        <option value="amigable">Amigable y Redondeada (Nunito)</option>
+                                        <option value="clasica">Clásica Editorial (Merriweather)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-500 uppercase mb-2">Distribución del Portal Público (/c/:slug)</label>
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                                    <label class="border-2 rounded-xl p-3 cursor-pointer transition has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/50 border-slate-200">
+                                        <input type="radio" name="distribucion" value="boutique_tarjetas" onchange="actualizarVistaPrevia()" class="sr-only" checked>
+                                        <div class="font-bold text-slate-800 mb-1">✨ Boutique Hero</div>
+                                        <p class="text-[11px] text-slate-500">Portada con color de marca, catálogo en tarjetas y chat IA.</p>
+                                    </label>
+                                    <label class="border-2 rounded-xl p-3 cursor-pointer transition has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/50 border-slate-200">
+                                        <input type="radio" name="distribucion" value="chat_directo" onchange="actualizarVistaPrevia()" class="sr-only">
+                                        <div class="font-bold text-slate-800 mb-1">💬 Chat Directo</div>
+                                        <p class="text-[11px] text-slate-500">Asistente IA protagonista centrado y catálogo desplegable.</p>
+                                    </label>
+                                    <label class="border-2 rounded-xl p-3 cursor-pointer transition has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/50 border-slate-200">
+                                        <input type="radio" name="distribucion" value="tienda_hibrida" onchange="actualizarVistaPrevia()" class="sr-only">
+                                        <div class="font-bold text-slate-800 mb-1">🛍️ Tienda Híbrida</div>
+                                        <p class="text-[11px] text-slate-500">Catálogo amplio a la izquierda y chat fijo a la derecha.</p>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Eslogan Corto</label>
+                                    <input type="text" id="b-eslogan" maxlength="140" oninput="actualizarVistaPrevia()" placeholder="Cuidamos a tu mejor amigo..."
+                                        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Saludo Inicial del Chat</label>
+                                    <input type="text" id="b-bienvenida" maxlength="220" oninput="actualizarVistaPrevia()" placeholder="¡Hola! 🐾 ¿En qué te ayudamos?"
+                                        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-blue-500">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Vista Previa en Vivo (Simulación de Celular - 5 columnas) -->
+                    <div class="xl:col-span-5 xl:sticky xl:top-6 flex flex-col items-center">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-1.5">
+                            <i class="fa-solid fa-mobile-screen-button"></i> Vista Previa en Celular (En Vivo)
+                        </p>
+                        <div class="w-[310px] rounded-[40px] bg-slate-900 p-3 shadow-2xl border-4 border-slate-800">
+                            <div class="w-24 h-4 bg-slate-950 rounded-full mx-auto mb-2"></div>
+                            <div id="phone-screen" class="rounded-[28px] overflow-hidden h-[540px] flex flex-col bg-slate-50 text-slate-800 transition-colors">
+                                <!-- Header mini -->
+                                <div id="prev-header" class="px-4 py-3 border-b flex items-center gap-2.5 bg-white">
+                                    <div id="prev-logo" class="w-8 h-8 rounded-xl flex items-center justify-center text-white text-xs overflow-hidden shrink-0">
+                                        <i class="fa-solid fa-paw"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p id="prev-nombre" class="font-extrabold text-xs truncate">Tu Tienda</p>
+                                        <p id="prev-eslogan" class="text-[10px] opacity-70 truncate">Eslogan</p>
+                                    </div>
+                                </div>
+
+                                <!-- Cuerpo mini -->
+                                <div class="p-3.5 space-y-3 flex-1 overflow-y-auto">
+                                    <div id="prev-hero" class="rounded-2xl p-3.5 text-white">
+                                        <p class="text-[9px] uppercase font-bold opacity-80" id="prev-layout-tag">Boutique Hero</p>
+                                        <p class="text-sm font-extrabold mt-0.5 leading-tight" id="prev-hero-title">Tu Tienda</p>
+                                    </div>
+
+                                    <!-- Mini chat -->
+                                    <div id="prev-chat-card" class="rounded-2xl border overflow-hidden shadow-xs bg-white">
+                                        <div id="prev-chat-top" class="px-3 py-2 text-white text-[10px] font-bold flex items-center gap-1.5">
+                                            <i class="fa-solid fa-robot"></i> Asistente IA 24/7
+                                        </div>
+                                        <div class="p-2.5 space-y-2 text-[10px]">
+                                            <div id="prev-welcome-msg" class="p-2 rounded-xl bg-slate-100 text-slate-700">¡Hola! 🐾</div>
+                                            <div id="prev-user-msg" class="p-2 rounded-xl text-white ml-8 text-right">¿Cuánto cuesta un baño?</div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Mini tarjeta de servicio -->
+                                    <div id="prev-service-card" class="rounded-2xl border p-3 bg-white flex items-center justify-between">
+                                        <div>
+                                            <p class="text-[11px] font-bold">Baño y Secado</p>
+                                            <p class="text-[10px] opacity-65">60 min · IVA inc.</p>
+                                        </div>
+                                        <span id="prev-cta" class="text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">Agendar</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </section>
 
+            <!-- 4. CRM DE PROSPECTOS (LEADS REALES) -->
+            <section id="vista-crm" class="hidden space-y-6 max-w-6xl mx-auto">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-extrabold text-slate-900">CRM de Prospectos Capturados</h1>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Clientes interesados o alertas médicas detectadas automáticamente por tu IA.</p>
+                    </div>
+                    <button onclick="cargarLeads()" class="btn-brand px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-rotate"></i> Sincronizar Leads
+                    </button>
+                </div>
+
+                <div class="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse min-w-[700px]">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                                    <th class="p-4">Fecha</th>
+                                    <th class="p-4">Cliente / Canal</th>
+                                    <th class="p-4">Módulo / Prioridad</th>
+                                    <th class="p-4">Resumen de la IA</th>
+                                    <th class="p-4 text-right">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla-crm-body" class="divide-y divide-slate-100 text-sm">
+                                <tr><td colspan="5" class="p-8 text-center text-slate-400 text-xs">Cargando prospectos...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. EQUIPO Y ROLES -->
+            <section id="vista-equipo" class="hidden space-y-6 max-w-5xl mx-auto">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-extrabold text-slate-900">Equipo y Permisos por Rol</h1>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Crea accesos individuales para tus veterinarios, peluqueros y recepción sin compartir tu clave principal.</p>
+                    </div>
+                    <button onclick="abrirModalUsuario()" class="btn-brand px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-user-plus"></i> Nuevo Miembro
+                    </button>
+                </div>
+
+                <div class="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse min-w-[650px]">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                                    <th class="p-4">Nombre & Correo</th>
+                                    <th class="p-4">Rol</th>
+                                    <th class="p-4">Reg. Prof. / Comisión</th>
+                                    <th class="p-4">Estado</th>
+                                    <th class="p-4 text-right">Control</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla-equipo-body" class="divide-y divide-slate-100 text-sm">
+                                <tr><td colspan="5" class="p-8 text-center text-slate-400 text-xs">Cargando equipo...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 6. CANAL WHATSAPP, HORARIOS Y PAGOS -->
+            <section id="vista-whatsapp" class="hidden space-y-6 max-w-4xl mx-auto">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-extrabold text-slate-900">Datos del Local, Pagos y WhatsApp</h1>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Configura tus horarios, cuentas bancarias y canal de atención por WhatsApp.</p>
+                    </div>
+                    <button onclick="guardarConfiguracionTienda()" class="btn-brand px-5 py-2.5 rounded-xl text-xs font-bold shadow-md transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-floppy-disk"></i> Guardar Configuración
+                    </button>
+                </div>
+
+                <div class="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-5">
+                    <h3 class="font-extrabold text-sm text-slate-800">Información Operativa y Medios de Pago</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                        <div>
+                            <label class="block font-bold text-slate-500 uppercase mb-1">Nombre Comercial</label>
+                            <input id="cfg-nombre" type="text" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-500 uppercase mb-1">WhatsApp del Negocio (para enlaces gratis)</label>
+                            <input id="cfg-wapp" type="text" placeholder="Ej. 593987654321 o 573001234567" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-mono outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-500 uppercase mb-1">Ciudad</label>
+                            <input id="cfg-ciudad" type="text" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-500 uppercase mb-1">Dirección Física</label>
+                            <input id="cfg-direccion" type="text" placeholder="Av. Principal y Calle 2" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-500 uppercase mb-1">Hora Apertura (0-23)</label>
+                            <input id="cfg-apertura" type="number" min="0" max="23" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-500 uppercase mb-1">Hora Cierre (1-24)</label>
+                            <input id="cfg-cierre" type="number" min="1" max="24" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="text-xs">
+                        <label class="block font-bold text-slate-500 uppercase mb-1">Cuentas Bancarias / Nequi / Transferencias (Inyectado a tu IA)</label>
+                        <textarea id="cfg-bancos" rows="3" placeholder="Banco Pichincha Cta. #... o Nequi #..." class="w-full border border-slate-200 rounded-xl p-3 outline-none focus:border-blue-500"></textarea>
+                    </div>
+                </div>
+
+                <!-- Canal Híbrido API Propia -->
+                <div class="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-4">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full">Opcional · Nivel Clínica</span>
+                            <h3 class="font-extrabold text-sm text-slate-800 mt-1">Conectar tu Propia API de WhatsApp (Meta Cloud)</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Si tienes alto volumen, conecta tu propia cuenta de Meta. Tu token se cifra con AES-256-GCM en la base de datos.</p>
+                        </div>
+                        <label class="inline-flex items-center cursor-pointer shrink-0">
+                            <input type="checkbox" id="cfg-usa-api" class="w-4 h-4 accent-emerald-600">
+                            <span class="ml-2 text-xs font-bold text-slate-700">Activar</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                        <div>
+                            <label class="block font-bold text-slate-500 uppercase mb-1">Phone Number ID (Meta)</label>
+                            <input id="cfg-meta-phone-id" type="text" placeholder="Ej. 1433813413148961" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-mono outline-none">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-500 uppercase mb-1">Nuevo Token Permanente Meta (Cifrado)</label>
+                            <input id="cfg-meta-token" type="password" placeholder="Dejar vacío para conservar el actual" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-mono outline-none">
+                        </div>
+                    </div>
+                </div>
+            </section>
         </main>
     </div>
 
-    <!-- ========================================== -->
-    <!-- MODAL: CREAR / EDITAR SERVICIO Y TIEMPOS   -->
-    <!-- ========================================== -->
-    <div id="modal-servicio" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden flex justify-center items-center z-50">
-        <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl border border-slate-100 animate-fade-in">
-            <div class="flex justify-between items-center mb-4">
-                <h3 class="text-lg font-bold text-slate-800">Configurar Servicio para la IA</h3>
-                <button onclick="cerrarModalServicio()" class="text-slate-400 hover:text-slate-600 font-bold">✖</button>
-            </div>
-            
-            <form onsubmit="guardarNuevoServicio(event)" class="space-y-4">
+    <!-- ================================================================= -->
+    <!-- MODAL: CREAR / EDITAR SERVICIO O PRODUCTO (CATÁLOGO 360°)         -->
+    <!-- ================================================================= -->
+    <div id="modal-catalogo" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl w-full max-w-xl p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-5">
                 <div>
-                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Nombre del Servicio:</label>
-                    <input type="text" id="input-nombre-serv" placeholder="Ej: Baño Mediano o Consulta Especializada" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:border-blue-600">
+                    <h3 id="modal-cat-titulo" class="text-lg font-extrabold text-slate-900">Nuevo Ítem de Catálogo</h3>
+                    <p class="text-xs text-slate-500">Se sincroniza al instante con tu portal público y la IA.</p>
                 </div>
+                <button onclick="cerrarModalCatalogo()" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
 
-                <div class="grid grid-cols-2 gap-4">
+            <form id="form-catalogo" class="space-y-4 text-xs">
+                <input type="hidden" id="cat-id">
+
+                <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Módulo:</label>
-                        <select id="input-modulo-serv" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none bg-white">
-                            <option value="spa">✂️ Pet Spa</option>
-                            <option value="veterinaria">🏥 Veterinaria</option>
-                            <option value="shop">🛍️ Pet Shop</option>
+                        <label class="block font-bold text-slate-500 uppercase mb-1">Tipo *</label>
+                        <select id="cat-tipo" onchange="toggleCamposTipo()" class="w-full border border-slate-200 rounded-xl p-2.5 font-semibold bg-slate-50">
+                            <option value="servicio">🩺 / ✂️ Servicio (Agenda)</option>
+                            <option value="producto">🛍️ Producto (Inventario)</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Precio Base ($):</label>
-                        <input type="number" step="0.01" id="input-precio-serv" placeholder="25.00" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:border-blue-600">
+                        <label class="block font-bold text-slate-500 uppercase mb-1">Módulo *</label>
+                        <select id="cat-modulo" onchange="sugerirIvaPorModulo()" class="w-full border border-slate-200 rounded-xl p-2.5 font-semibold bg-slate-50">
+                            <option value="veterinaria">🏥 Veterinaria</option>
+                            <option value="spa">✂️ Pet Spa</option>
+                            <option value="shop">🛍️ Pet Shop</option>
+                            <option value="guarderia">🏡 Guardería</option>
+                        </select>
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Duración en Minutos (Vital para la IA):</label>
-                    <input type="number" id="input-duracion-serv" placeholder="60" value="45" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:border-blue-600">
-                    <p class="text-[11px] text-slate-400 mt-1">La IA usará este tiempo exacto para calcular los huecos libres en la agenda.</p>
+                    <label class="block font-bold text-slate-500 uppercase mb-1">Nombre Oficial *</label>
+                    <input id="cat-nombre" type="text" required placeholder="Ej: Resonancia Magnética, Baño Raza Grande o ProPlan 15kg"
+                        class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-blue-500">
                 </div>
 
-                <div class="flex justify-end gap-3 pt-4 border-t">
-                    <button type="button" onclick="cerrarModalServicio()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg font-medium transition cursor-pointer">Cancelar</button>
-                    <button type="submit" class="px-5 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold shadow transition cursor-pointer">Guardar en MongoDB</button>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase mb-1">Precio Base (Sin IVA) *</label>
+                        <input id="cat-precio" type="number" step="0.01" min="0" required placeholder="20.00"
+                            class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-blue-500">
+                    </div>
+                    <div id="wrap-duracion">
+                        <label class="block font-bold text-slate-500 uppercase mb-1">Duración (Minutos)</label>
+                        <input id="cat-duracion" type="number" min="5" max="480" value="45"
+                            class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase mb-1">Régimen Tributario</label>
+                        <select id="cat-iva" class="w-full border border-slate-200 rounded-xl p-2.5 font-semibold bg-slate-50">
+                            <option value="false">Exento (0% IVA)</option>
+                            <option value="true">Gravado (IVA Local)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-500 uppercase mb-1">Sinónimos para la IA (separados por coma)</label>
+                    <input id="cat-sinonimos" type="text" placeholder="Ej: baño grande, deslanado, husky, golden"
+                        class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-blue-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase mb-1">Descripción Corta (Cliente)</label>
+                        <textarea id="cat-desc" rows="2" placeholder="Incluye corte de uñas, limpieza de oídos..."
+                            class="w-full border border-slate-200 rounded-xl p-2.5 outline-none"></textarea>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase mb-1">Preparación / Requisitos Previos</label>
+                        <textarea id="cat-req" rows="2" placeholder="Ej: Venir en ayuno de 8 horas..."
+                            class="w-full border border-slate-200 rounded-xl p-2.5 outline-none"></textarea>
+                    </div>
+                </div>
+
+                <!-- Campos extra para Producto / Bulto Fraccionado -->
+                <div id="bloque-inventario" class="hidden p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-3">
+                    <p class="font-bold text-amber-800 flex items-center gap-1.5"><i class="fa-solid fa-boxes-stacked"></i> Control de Inventario y Bultos por Gramo</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">SKU</label>
+                            <input id="cat-sku" type="text" placeholder="PRO-15K" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Stock Actual</label>
+                            <input id="cat-stock" type="number" min="0" value="10" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Stock Mínimo</label>
+                            <input id="cat-stock-min" type="number" min="0" value="3" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Costo Compra</label>
+                            <input id="cat-costo" type="number" step="0.01" min="0" value="0" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                        </div>
+                    </div>
+                    <label class="flex items-center gap-2 font-bold text-amber-900 cursor-pointer pt-1">
+                        <input id="cat-fraccionado" type="checkbox" class="accent-amber-600" onchange="document.getElementById('wrap-fraccionado').classList.toggle('hidden', !this.checked)">
+                        <span>¿Se abre el bulto para vender por kilos / gramos?</span>
+                    </label>
+                    <div id="wrap-fraccionado" class="hidden grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Peso del Bulto (Gramos)</label>
+                            <input id="cat-peso-bulto" type="number" placeholder="20000" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Precio Venta x Kilo</label>
+                            <input id="cat-precio-kilo" type="number" step="0.01" placeholder="4.20" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="cerrarModalCatalogo()" class="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold cursor-pointer">Cancelar</button>
+                    <button id="btn-save-cat" type="submit" class="btn-brand px-5 py-2.5 rounded-xl font-bold shadow-sm cursor-pointer">Guardar en MongoDB</button>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- ================================================================= -->
-    <!-- 🧠 MOTOR BINACIONAL Y CONEXIÓN EN TIEMPO REAL CON MONGODB         -->
+    <!-- MODAL: CREAR MIEMBRO DEL EQUIPO                                   -->
     <!-- ================================================================= -->
+    <div id="modal-usuario" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-5">
+                <h3 class="text-lg font-extrabold text-slate-900">Agregar Miembro al Equipo</h3>
+                <button onclick="cerrarModalUsuario()" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="form-usuario" class="space-y-4 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-500 uppercase mb-1">Nombre Completo *</label>
+                    <input id="u-nombre" type="text" required placeholder="Dra. Camila Paredes" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-500 uppercase mb-1">Correo de Acceso *</label>
+                    <input id="u-email" type="email" required placeholder="camila@clinica.com" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-500 uppercase mb-1">Contraseña (mín. 8 caracteres) *</label>
+                    <input id="u-password" type="password" minlength="8" required placeholder="ClaveSegura#2026" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase mb-1">Rol *</label>
+                        <select id="u-rol" class="w-full border border-slate-200 rounded-xl p-2.5 font-semibold bg-slate-50">
+                            <option value="veterinario">🩺 Veterinario</option>
+                            <option value="groomer">✂️ Groomer / Spa</option>
+                            <option value="recepcion_caja">💵 Recepción / Caja</option>
+                            <option value="admin_tienda">👑 Admin Tienda</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase mb-1">Comisión % (Groomer)</label>
+                        <input id="u-comision" type="number" min="0" max="100" value="0" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-500 uppercase mb-1">Registro Profesional (Opcional, para recetas)</label>
+                    <input id="u-registro" type="text" placeholder="Ej. SENESCYT / COMVEZCOL #12345" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none">
+                </div>
+                <div class="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="cerrarModalUsuario()" class="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold cursor-pointer">Cancelar</button>
+                    <button id="btn-save-user" type="submit" class="btn-brand px-5 py-2.5 rounded-xl font-bold shadow-sm cursor-pointer">Crear Usuario</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script>
-        const API_BASE = 'https://mascotasiadev.onrender.com/api';
-        const urlParams = new URLSearchParams(window.location.search);
-        let currentTenantId = urlParams.get('tenantId') || '1433813413148961';
+        let currentUser = null;
+        let currentTenant = null;
+        let currentTenantId = new URLSearchParams(window.location.search).get('tenantId') || '';
+        let catalogItems = [];
+        let filtroCatModulo = 'todos';
+        let logoBase64Temporal = '';
 
-        // 1. DICCIONARIO FISCAL Y DE PRECIOS POR PAÍS
-        const configFiscal = {
-            EC: {
-                nombrePais: "🇪🇨 SRI Ecuador",
-                moneda: "USD",
-                ivaPorcentaje: 15,
-                bancosDefault: "Banco Pichincha Cta. Corriente #2100456789 o Produbanco #1200987654 (RUC: 1790011223001). Envíanos el comprobante por aquí.",
-                formatearDinero: (valor) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }).format(valor),
-                spaMonitor: [
-                    { mascota: "🐶 Rocky (Bulldog Francés)", dueno: "Carlos Ruiz", tel: "+593 98 765 4321", estado: "En Baño 🚿", servicio: "Baño medicado + Corte de uñas", base: 18.00, gravado: true },
-                    { mascota: "🐩 Princesa (Poodle)", dueno: "Ana Torres", tel: "+593 99 112 2334", estado: "En Corte ✂️", servicio: "Corte estilo Osito + Perfume", base: 25.00, gravado: true }
-                ],
-                spaTarifas: [
-                    { nombre: "Baño y Secado - Raza Pequeña (Hasta 10kg)", base: 15.00, gravado: true },
-                    { nombre: "Baño y Secado - Raza Mediana (11kg a 25kg)", base: 20.00, gravado: true },
-                    { nombre: "Grooming Completo - Raza Grande (+25kg)", base: 30.00, gravado: true }
-                ],
-                vacunas: [
-                    { paciente: "🐱 Michi (Gato Siamés)", dueno: "Andrea Naranjo (+593 98 444 5555)", vacuna: "Refuerzo Triple Felina", precio: 18.00, vence: "Vence en 2 días", estado: "⏳ Programado para envío" },
-                    { paciente: "🐕 Max (Pastor Alemán)", dueno: "Roberto Gómez (+593 99 333 2211)", vacuna: "Antirrábica Anual", precio: 15.00, vence: "Vence en 5 días", estado: "✅ Cita confirmada (Sábado 10am)" }
-                ],
-                inventario: [
-                    { sku: "PRO-AD-15K", nombre: "ProPlan Adulto Raza Mediana 15kg", base: 68.50, gravado: false, stock: 14 },
-                    { sku: "NEX-M-10K", nombre: "Antipulgas NexGard (Uso Veterinario)", base: 19.00, gravado: false, stock: 0 },
-                    { sku: "COL-LED-M", nombre: "Collar Paseador Luminoso LED + Correa", base: 12.00, gravado: true, stock: 8 }
-                ]
-            },
-            CO: {
-                nombrePais: "🇨🇴 DIAN Colombia",
-                moneda: "COP",
-                ivaPorcentaje: 19,
-                bancosDefault: "Transferencia por Nequi / Daviplata al 302 866 5643 o Bancolombia Ahorros #456-789012-34 (NIT: 901.234.567-8). Envíanos captura del pago por este chat.",
-                formatearDinero: (valor) => "$ " + new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(Math.round(valor)),
-                spaMonitor: [
-                    { mascota: "🐶 Rocky (Bulldog Francés)", dueno: "Carlos Ruiz", tel: "+57 300 765 4321", estado: "En Baño 🚿", servicio: "Baño medicado + Corte de uñas", base: 65000, gravado: true },
-                    { mascota: "🐩 Princesa (Poodle)", dueno: "Ana Torres", tel: "+57 310 112 2334", estado: "En Corte ✂️", servicio: "Corte estilo Osito + Perfume", base: 85000, gravado: true }
-                ],
-                spaTarifas: [
-                    { nombre: "Baño y Secado - Raza Pequeña (Hasta 10kg)", base: 55000, gravado: true },
-                    { nombre: "Baño y Secado - Raza Mediana (11kg a 25kg)", base: 75000, gravado: true },
-                    { nombre: "Grooming Completo - Raza Grande (+25kg)", base: 110000, gravado: true }
-                ],
-                vacunas: [
-                    { paciente: "🐱 Michi (Gato Siamés)", dueno: "Andrea Naranjo (+57 315 444 5555)", vacuna: "Refuerzo Triple Felina", precio: 70000, vence: "Vence en 2 días", estado: "⏳ Programado para envío" },
-                    { paciente: "🐕 Max (Pastor Alemán)", dueno: "Roberto Gómez (+57 320 333 2211)", vacuna: "Antirrábica Anual", precio: 55000, vence: "Vence en 5 días", estado: "✅ Cita confirmada (Sábado 10am)" }
-                ],
-                inventario: [
-                    { sku: "PRO-AD-15K", nombre: "ProPlan Adulto Raza Mediana 15kg", base: 265000, gravado: false, stock: 14 },
-                    { sku: "NEX-M-10K", nombre: "Antipulgas NexGard (Uso Veterinario)", base: 72000, gravado: false, stock: 0 },
-                    { sku: "COL-LED-M", nombre: "Collar Paseador Luminoso LED + Correa", base: 45000, gravado: true, stock: 8 }
-                ]
+        function apiUrl(ruta) {
+            if (!currentTenantId) return ruta;
+            const sep = ruta.includes('?') ? '&' : '?';
+            return `${ruta}${sep}tenantId=${encodeURIComponent(currentTenantId)}`;
+        }
+
+        function escapeHtml(str = '') {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function toast(msg, tipo = 'ok') {
+            const cont = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const cls = tipo === 'error'
+                ? 'bg-red-600 text-white'
+                : 'bg-slate-900 text-white';
+            el.className = `${cls} px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold flex items-center gap-2.5`;
+            el.innerHTML = `<i class="fa-solid ${tipo === 'error' ? 'fa-circle-xmark' : 'fa-circle-check text-emerald-400'}"></i><span>${escapeHtml(msg)}</span>`;
+            cont.appendChild(el);
+            setTimeout(() => el.remove(), 3800);
+        }
+
+        function formatearMoneda(valor) {
+            const esCO = currentTenant?.pais === 'CO';
+            return esCO
+                ? '$ ' + Math.round(Number(valor || 0)).toLocaleString('es-CO') + ' COP'
+                : '$' + Number(valor || 0).toFixed(2) + ' USD';
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+            document.getElementById('sidebar-overlay').classList.toggle('hidden');
+        }
+
+        function mostrarVista(idVista, btn) {
+            document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(idVista)?.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(b => {
+                b.classList.remove('nav-active');
+                b.classList.add('text-slate-600');
+            });
+            if (btn) {
+                btn.classList.add('nav-active');
+                btn.classList.remove('text-slate-600');
             }
-        };
+            if (window.innerWidth < 1024) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+                document.getElementById('sidebar-overlay').classList.add('hidden');
+            }
+        }
 
-        // 2. CARGAR DATOS REALES DEL CLIENTE DESDE MONGODB AL ABRIR LA PÁGINA
-        async function inicializarPanelCliente() {
-            document.getElementById('ui-tenant-id').innerText = currentTenantId;
+        function irAVista(idVista) {
+            const mapa = {
+                'vista-catalogo': 1,
+                'vista-crm': 2,
+                'vista-branding': 3,
+                'vista-equipo': 4,
+                'vista-whatsapp': 5
+            };
+            const botones = document.querySelectorAll('.nav-btn');
+            mostrarVista(idVista, botones[mapa[idVista] || 0]);
+        }
 
+        async function cerrarSesion() {
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+            window.location.href = '/login';
+        }
+
+        function copiarEnlacePortal() {
+            if (!currentTenant?.slug) return;
+            const url = `${window.location.origin}/c/${currentTenant.slug}`;
+            navigator.clipboard.writeText(url)
+                .then(() => toast('Enlace público copiado al portapapeles'))
+                .catch(() => toast(url));
+        }
+
+        // ==========================================================
+        // 1. INICIALIZACIÓN Y SESIÓN
+        // ==========================================================
+        async function inicializarApp() {
             try {
-                const res = await fetch(`${API_BASE}/tenants/${currentTenantId}`);
-                const json = await res.json();
+                const resMe = await fetch('/api/auth/me', { credentials: 'include' });
+                if (!resMe.ok) {
+                    window.location.href = '/login';
+                    return;
+                }
+                const dataMe = await resMe.json();
+                if (!dataMe.success || !dataMe.user) {
+                    window.location.href = '/login';
+                    return;
+                }
 
-                if (json.success && json.data) {
-                    const t = json.data;
-                    document.getElementById('ui-nombre-negocio').innerText = t.nombreNegocio;
-                    document.getElementById('ui-metodo-erp').innerText = t.erp || 'Excel / CSV Manual';
+                currentUser = dataMe.user;
+                document.getElementById('ui-user-name').textContent = currentUser.nombre;
+                document.getElementById('ui-user-rol').textContent = currentUser.rol.replace('_', ' ');
+                document.getElementById('saludo-buenos-dias').textContent = `¡Hola, ${currentUser.nombre.split(' ')[0]}! ☀️`;
 
-                    document.getElementById('selectPais').value = t.pais || 'EC';
-
-                    const mod = t.modulos || { vet: true, spa: true, shop: true };
-                    document.getElementById('toggleVet').checked = !!mod.vet;
-                    document.getElementById('toggleSpa').checked = !!mod.spa;
-                    document.getElementById('toggleShop').checked = !!mod.shop;
-
-                    if (t.activo === false) {
-                        document.getElementById('banner-suspendido').classList.remove('hidden');
-                        document.getElementById('ui-estado-ia').innerHTML = `<span class="w-2 h-2 bg-red-500 rounded-full mr-1.5"></span> <span class="text-red-600">Bot Pausado (Impago)</span>`;
+                if (currentUser.rol === 'superadmin') {
+                    document.getElementById('btn-volver-hq').classList.remove('hidden');
+                    if (!currentTenantId) {
+                        window.location.href = '/superadmin';
+                        return;
                     }
                 } else {
-                    document.getElementById('ui-nombre-negocio').innerText = "Clínica & Spa Demo";
+                    currentTenantId = currentUser.tenantId;
                 }
-            } catch (e) {
-                console.warn("Usando modo offline local:", e);
-                document.getElementById('ui-nombre-negocio').innerText = "Clínica & Spa Huellitas";
-            }
 
-            actualizarModulos();
-            cambiarConfiguracionFiscal();
-            cargarLeadsReales();
-        }
+                window.CURRENT_TENANT_ID = currentTenantId;
 
-        // 3. FUNCIÓN QUE TRANSFORMA TODA LA INTERFAZ SEGÚN EL PAÍS ELEGIDO
-        function cambiarConfiguracionFiscal() {
-            const codigoPais = document.getElementById('selectPais').value;
-            const cfg = configFiscal[codigoPais];
+                // Ocultar secciones solo para administradores
+                const esAdmin = ['superadmin', 'admin_tienda'].includes(currentUser.rol);
+                if (!esAdmin) {
+                    document.getElementById('nav-branding').classList.add('hidden');
+                    document.getElementById('nav-equipo').classList.add('hidden');
+                    document.getElementById('nav-whatsapp').classList.add('hidden');
+                }
 
-            document.getElementById('badge-fiscal').innerHTML = `
-                <span>${cfg.nombrePais}</span>
-                <span class="text-blue-600 font-bold">${cfg.moneda} · IVA ${cfg.ivaPorcentaje}%</span>
-            `;
-            document.getElementById('texto-iva-shop').innerText = `${cfg.ivaPorcentaje}%`;
+                // Cargar configuración real del Tenant
+                const resCfg = await fetch(apiUrl('/api/tenants/me/config'), { credentials: 'include' });
+                const dataCfg = await resCfg.json();
+                if (!resCfg.ok || !dataCfg.success) {
+                    toast(dataCfg.message || 'No se pudo cargar la tienda', 'error');
+                    return;
+                }
 
-            const contSpa = document.getElementById('contenedor-tarjetas-spa');
-            contSpa.innerHTML = '';
-            cfg.spaMonitor.forEach(item => {
-                const totalConIva = item.gravado ? item.base * (1 + cfg.ivaPorcentaje / 100) : item.base;
-                const totalFormateado = cfg.formatearDinero(totalConIva);
-                contSpa.innerHTML += `
-                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between">
-                        <div>
-                            <div class="flex justify-between items-start mb-4">
-                                <div>
-                                    <h3 class="text-lg font-bold text-slate-800">${item.mascota}</h3>
-                                    <p class="text-xs text-slate-400">Dueño: ${item.dueno} (${item.tel})</p>
-                                </div>
-                                <span class="bg-purple-100 text-purple-700 text-xs font-bold px-2.5 py-1 rounded">${item.estado}</span>
-                            </div>
-                            <div class="text-sm text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-100 mb-4">
-                                <p><strong>Servicio:</strong> ${item.servicio}</p>
-                                <p class="mt-1 text-xs text-slate-500">Base: ${cfg.formatearDinero(item.base)} + IVA (${cfg.ivaPorcentaje}%) = <strong class="text-slate-800 text-sm">${totalFormateado}</strong></p>
-                            </div>
-                        </div>
-                        <button onclick="simularAvisoWhatsApp('${item.mascota}', '${item.dueno}', '${totalFormateado}')" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2.5 rounded-lg shadow transition flex items-center justify-center space-x-2 cursor-pointer">
-                            <i class="fa-brands fa-whatsapp text-lg"></i>
-                            <span>¡Ya está listo! Avisar y cobrar ${totalFormateado}</span>
-                        </button>
-                    </div>
-                `;
-            });
-
-            const tablaTarifas = document.getElementById('tabla-spa-tarifas');
-            tablaTarifas.innerHTML = '';
-            cfg.spaTarifas.forEach(t => {
-                const final = t.base * (1 + cfg.ivaPorcentaje / 100);
-                tablaTarifas.innerHTML += `
-                    <tr>
-                        <td class="p-4 font-bold text-slate-800">${t.nombre}</td>
-                        <td class="p-4 text-slate-600">${cfg.formatearDinero(t.base)}</td>
-                        <td class="p-4"><span class="bg-purple-50 text-purple-700 px-2 py-1 rounded text-xs font-bold">Gravado IVA ${cfg.ivaPorcentaje}%</span></td>
-                        <td class="p-4 font-extrabold text-emerald-600">${cfg.formatearDinero(final)}</td>
-                    </tr>
-                `;
-            });
-
-            const tablaVacunas = document.getElementById('tabla-vet-vacunas');
-            tablaVacunas.innerHTML = '';
-            cfg.vacunas.forEach(v => {
-                tablaVacunas.innerHTML += `
-                    <tr>
-                        <td class="p-4 font-bold text-slate-800">${v.paciente}</td>
-                        <td class="p-4 text-slate-600">${v.dueno}</td>
-                        <td class="p-4"><span class="bg-emerald-50 text-emerald-700 px-2 py-1 rounded text-xs font-bold">${v.vacuna}</span></td>
-                        <td class="p-4 font-bold text-slate-800">${cfg.formatearDinero(v.precio)} <span class="text-xs text-slate-400 font-normal">(IVA 0%)</span></td>
-                        <td class="p-4 text-amber-600 font-semibold">${v.vence}</td>
-                        <td class="p-4 text-slate-600 font-medium">${v.estado}</td>
-                    </tr>
-                `;
-            });
-
-            const tablaShop = document.getElementById('tabla-shop-inventario');
-            tablaShop.innerHTML = '';
-            cfg.inventario.forEach(prod => {
-                const pvp = prod.gravado ? prod.base * (1 + cfg.ivaPorcentaje / 100) : prod.base;
-                const badgeIva = prod.gravado 
-                    ? `<span class="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded text-xs font-bold">Gravado ${cfg.ivaPorcentaje}%</span>`
-                    : `<span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded text-xs font-bold">Exento 0%</span>`;
-                
-                const badgeStock = prod.stock > 0
-                    ? `<span class="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full text-xs font-bold">${prod.stock} unds</span>`
-                    : `<span class="bg-red-100 text-red-800 px-2.5 py-1 rounded-full text-xs font-bold">0 (Agotado)</span>`;
-
-                const accionIA = prod.stock > 0
-                    ? `<span class="text-xs text-emerald-600 font-medium">🟢 Ofreciendo a ${cfg.formatearDinero(pvp)}</span>`
-                    : `<span class="text-xs text-red-500 font-medium">🔴 Venta bloqueada por IA</span>`;
-
-                tablaShop.innerHTML += `
-                    <tr>
-                        <td class="p-4 text-slate-400 font-mono text-xs">${prod.sku}</td>
-                        <td class="p-4 font-bold text-slate-800">${prod.nombre}</td>
-                        <td class="p-4 text-slate-500">${cfg.formatearDinero(prod.base)}</td>
-                        <td class="p-4">${badgeIva}</td>
-                        <td class="p-4 font-extrabold text-slate-900">${cfg.formatearDinero(pvp)}</td>
-                        <td class="p-4">${badgeStock}</td>
-                        <td class="p-4">${accionIA}</td>
-                    </tr>
-                `;
-            });
-
-            document.getElementById('prompt-fiscal-ia').innerText = `[REGLA FISCAL ACTIVA - ${cfg.nombrePais}]: Opera exclusivamente en moneda ${cfg.moneda}. Aplica el ${cfg.ivaPorcentaje}% de IVA a servicios de estética/accesorios y 0% a servicios médicos/medicamentos exentos.`;
-            document.getElementById('bancos-ia').value = cfg.bancosDefault;
-        }
-
-        // 4. Función Camaleón: Oculta o muestra menús según lo contratado
-        function actualizarModulos() {
-            const tieneVet = document.getElementById('toggleVet').checked;
-            const tieneSpa = document.getElementById('toggleSpa').checked;
-            const tieneShop = document.getElementById('toggleShop').checked;
-
-            document.getElementById('menu-vet').style.display = tieneVet ? 'block' : 'none';
-            document.getElementById('menu-spa').style.display = tieneSpa ? 'block' : 'none';
-            document.getElementById('menu-shop').style.display = tieneShop ? 'block' : 'none';
-        }
-
-        // 5. Navegación entre pantallas sin recargar la página
-        function mostrarVista(idVista, botonPresionado) {
-            const secciones = document.querySelectorAll('main > section');
-            secciones.forEach(sec => sec.classList.add('hidden'));
-
-            document.getElementById(idVista).classList.remove('hidden');
-
-            const botones = document.querySelectorAll('.nav-btn');
-            botones.forEach(btn => {
-                btn.classList.remove('bg-blue-50', 'text-blue-700', 'font-semibold');
-                btn.classList.add('text-slate-600');
-            });
-            if (botonPresionado) {
-                botonPresionado.classList.add('bg-blue-50', 'text-blue-700', 'font-semibold');
-                botonPresionado.classList.remove('text-slate-600');
+                currentTenant = dataCfg.data;
+                pintarDatosTenant();
+                await Promise.all([
+                    cargarResumen(),
+                    cargarCatalogo(),
+                    cargarLeads(),
+                    esAdmin ? cargarEquipo() : Promise.resolve()
+                ]);
+            } catch (err) {
+                console.error(err);
+                toast('Error conectando con el servidor', 'error');
             }
         }
 
-        // 6. Simulación del botón mágico del Pet Spa con precio e IVA local
-        function simularAvisoWhatsApp(mascota, dueno, totalFormateado) {
-            const bancos = document.getElementById('bancos-ia').value;
-            const nombreNegocio = document.getElementById('ui-nombre-negocio').innerText;
-            alert(`📲 ¡WHATSAPP ENVIADO AUTOMÁTICAMENTE!\n\nPara: ${dueno}\nMensaje: "¡Hola ${dueno}! 🐾 Te escribimos de ${nombreNegocio} para avisarte que ${mascota} ya salió del baño, quedó hermoso y perfumado ✨.\n\n💰 Total a pagar (IVA incluido): ${totalFormateado}\n🏦 Medios de pago: ${bancos}"`);
+        function pintarDatosTenant() {
+            const t = currentTenant;
+            const b = t.branding || {};
+            const esCO = t.pais === 'CO';
+
+            // Aplicar colores corporativos al panel
+            document.documentElement.style.setProperty('--brand-primary', b.colorPrimario || '#2563eb');
+            document.documentElement.style.setProperty('--brand-secondary', b.colorSecundario || '#0f172a');
+
+            document.getElementById('ui-nombre-negocio').textContent = t.nombreNegocio;
+            document.getElementById('mobile-brand-name').textContent = t.nombreNegocio;
+
+            // Logo sidebar
+            const sidebarLogo = document.getElementById('sidebar-logo-box');
+            if (b.logoUrl) {
+                sidebarLogo.innerHTML = `<img src="${escapeHtml(b.logoUrl)}" class="w-full h-full object-cover bg-white" alt="Logo">`;
+            } else {
+                sidebarLogo.innerHTML = '<i class="fa-solid fa-paw"></i>';
+            }
+
+            // Enlaces del portal público
+            const portalPath = `/c/${t.slug}`;
+            const portalFull = `${window.location.origin}${portalPath}`;
+            document.getElementById('btn-abrir-portal').href = portalPath;
+            document.getElementById('mobile-portal-link').href = portalPath;
+            document.getElementById('card-url-portal').textContent = portalFull;
+            document.getElementById('lbl-slug-actual').textContent = portalPath;
+
+            // Estado activo/suspendido
+            if (t.activo === false) {
+                document.getElementById('banner-suspendido').classList.remove('hidden');
+                document.getElementById('ui-estado-ia').innerHTML = '<span class="w-2 h-2 bg-red-500 rounded-full mr-1.5"></span> <span class="text-red-600">IA Pausada</span>';
+            }
+
+            // Insignia fiscal
+            document.getElementById('badge-fiscal').innerHTML = esCO
+                ? '<span>🇨🇴 DIAN Colombia</span><span class="text-brand font-extrabold">COP · IVA 19%</span>'
+                : '<span>🇪🇨 SRI Ecuador</span><span class="text-brand font-extrabold">USD · IVA 15%</span>';
+
+            // Medidor de consumo de IA
+            const usadas = t.iaControl?.conversacionesUsadas || 0;
+            const limite = (t.iaControl?.limiteMensual || 400) + (t.iaControl?.recargasExtra || 0);
+            const pct = Math.min(100, Math.round((usadas / Math.max(1, limite)) * 100));
+            const bar = document.getElementById('ia-meter-bar');
+            document.getElementById('ia-meter-text').textContent = `${usadas} / ${limite}`;
+            bar.style.width = `${pct}%`;
+
+            if (pct >= 100) {
+                bar.className = 'h-full bg-red-500 rounded-full transition-all';
+                document.getElementById('ia-meter-hint').textContent = 'Cupo alcanzado · Recarga +500 chats ($2,99 USD).';
+            } else if (pct >= 80) {
+                bar.className = 'h-full bg-amber-500 rounded-full transition-all';
+                document.getElementById('ia-meter-hint').textContent = `Vas al ${pct}% de tu cupo mensual. Puedes ampliar +500 chats.`;
+            } else {
+                bar.className = 'h-full bg-emerald-500 rounded-full transition-all';
+                document.getElementById('ia-meter-hint').textContent = `${Math.max(0, limite - usadas)} clientes IA disponibles este mes.`;
+            }
+
+            // Chips de módulos activos
+            const mod = t.modulos || {};
+            const chips = [];
+            if (mod.vet) chips.push('<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold">🏥 Vet</span>');
+            if (mod.spa) chips.push('<span class="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 text-[10px] font-bold">✂️ Spa</span>');
+            if (mod.shop) chips.push('<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-bold">🛍️ Shop</span>');
+            if (mod.guarderia) chips.push('<span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 text-[10px] font-bold">🏡 Hotel</span>');
+            if (mod.domicilios) chips.push('<span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 text-[10px] font-bold">🚐 Ruta</span>');
+            document.getElementById('chips-modulos-activos').innerHTML = chips.join('') || '<span class="text-[10px] text-slate-400">Sin módulos</span>';
+
+            // Llenar formularios de Marca Blanca y Configuración
+            logoBase64Temporal = b.logoUrl || '';
+            document.getElementById('b-color-primario').value = b.colorPrimario || '#2563eb';
+            document.getElementById('b-color-secundario').value = b.colorSecundario || '#0f172a';
+            document.getElementById('b-tema-fondo').value = b.temaFondo || 'claro';
+            document.getElementById('b-fuente').value = b.fuente || 'moderna';
+            document.getElementById('b-eslogan').value = b.eslogan || '';
+            document.getElementById('b-bienvenida').value = b.mensajeBienvenida || '';
+            const radioDist = document.querySelector(`input[name="distribucion"][value="${b.distribucion || 'boutique_tarjetas'}"]`);
+            if (radioDist) radioDist.checked = true;
+
+            document.getElementById('cfg-nombre').value = t.nombreNegocio || '';
+            document.getElementById('cfg-wapp').value = t.telefonoWhatsAppPublico || '';
+            document.getElementById('cfg-ciudad').value = t.ciudad || '';
+            document.getElementById('cfg-direccion').value = t.direccion || '';
+            document.getElementById('cfg-apertura').value = t.horario?.apertura ?? 9;
+            document.getElementById('cfg-cierre').value = t.horario?.cierre ?? 18;
+            document.getElementById('cfg-bancos').value = t.bancos || '';
+            document.getElementById('cfg-usa-api').checked = Boolean(t.whatsappApi?.usaApiPropia);
+            document.getElementById('cfg-meta-phone-id').value = t.whatsappApi?.phoneNumberId || '';
+
+            pintarPreviewLogo();
+            actualizarVistaPrevia();
         }
 
-        // 7. Conectar con tu servidor real en Render para traer los Leads de ESTE negocio específico
-        async function cargarLeadsReales() {
-            const tbody = document.getElementById('tabla-crm-body');
-            tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-blue-600 font-bold">⏳ Buscando prospectos de este negocio en MongoDB...</td></tr>';
-            
+        // ==========================================================
+        // 2. RESUMEN "BUENOS DÍAS"
+        // ==========================================================
+        async function cargarResumen() {
             try {
-                const res = await fetch(`${API_BASE}/dashboard/leads/${currentTenantId}`);
+                const res = await fetch(apiUrl('/api/dashboard/summary'), { credentials: 'include' });
                 const json = await res.json();
-                
-                if (json.success && json.data.length > 0) {
-                    tbody.innerHTML = '';
-                    json.data.forEach(lead => {
-                        tbody.innerHTML += `
-                            <tr class="hover:bg-slate-50">
-                                <td class="p-4">
-                                    <p class="font-bold text-slate-800">${lead.name}</p>
-                                    <p class="text-xs text-slate-400">${lead.phoneNumber}</p>
-                                </td>
-                                <td class="p-4 text-slate-600">${lead.summary}</td>
-                                <td class="p-4">
-                                    <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg px-2.5 py-1 text-xs font-semibold">Capturado por IA</span>
-                                </td>
-                                <td class="p-4">
-                                    <a href="https://wa.me/${lead.phoneNumber}" target="_blank" class="text-emerald-600 hover:bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg text-xs font-semibold inline-block">
-                                        <i class="fa-brands fa-whatsapp mr-1"></i> Contactar
-                                    </a>
-                                </td>
-                            </tr>
-                        `;
-                    });
-                } else {
-                    tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-slate-400">Aún no hay prospectos registrados bajo el ID <span class="font-mono font-bold">${currentTenantId}</span>.</td></tr>`;
+                if (!res.ok || !json.success) return;
+
+                const d = json.data;
+                document.getElementById('kpi-citas-hoy').textContent = d.citasHoy.length;
+                document.getElementById('kpi-total-leads').textContent = d.totalLeads;
+                document.getElementById('kpi-total-catalogo').textContent = d.totalCatalogo;
+                document.getElementById('kpi-stock-critico').textContent = d.stockCritico;
+                document.getElementById('badge-leads-count').textContent = d.totalLeads;
+
+                const cont = document.getElementById('lista-citas-hoy');
+                if (d.citasHoy.length === 0) {
+                    cont.innerHTML = `
+                        <div class="text-center py-8 text-slate-400">
+                            <i class="fa-regular fa-calendar text-2xl mb-2 opacity-60"></i>
+                            <p class="text-xs font-semibold">No tienes citas programadas para hoy (${escapeHtml(d.fechaLocal)}).</p>
+                            <p class="text-[11px] mt-1">Comparte tu enlace público o prueba agendar desde el Simulador IA.</p>
+                        </div>
+                    `;
+                    return;
                 }
-            } catch (e) {
-                tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-red-500">Error conectando con Render.</td></tr>';
+
+                cont.innerHTML = d.citasHoy.map(c => {
+                    const hora = new Intl.DateTimeFormat('es-EC', {
+                        timeZone: 'America/Guayaquil', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+                    }).format(new Date(c.fechaInicio));
+                    return `
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <span class="px-2.5 py-1 rounded-lg btn-brand font-mono text-xs font-bold shrink-0">${hora}</span>
+                                <div class="min-w-0">
+                                    <p class="font-bold text-slate-800 text-xs truncate">🐾 ${escapeHtml(c.nombreMascota || 'Mascota')} · ${escapeHtml(c.servicio)}</p>
+                                    <p class="text-[11px] text-slate-500 truncate">Dueño: ${escapeHtml(c.nombreCliente || c.clienteTelefono)}</p>
+                                </div>
+                            </div>
+                            <span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 shrink-0">${escapeHtml(c.estado)}</span>
+                        </div>
+                    `;
+                }).join('');
+            } catch (_) {}
+        }
+
+        // ==========================================================
+        // 3. CATÁLOGO 360° REAL EN MONGODB
+        // ==========================================================
+        async function cargarCatalogo() {
+            try {
+                const res = await fetch(apiUrl('/api/catalog'), { credentials: 'include' });
+                const json = await res.json();
+                if (res.ok && json.success) {
+                    catalogItems = json.data || [];
+                    renderizarCatalogo();
+                }
+            } catch (_) {
+                toast('Error cargando catálogo', 'error');
             }
         }
 
-        // --- CONTROLADORES PARA EL MODAL DE NUEVO SERVICIO ---
-        function abrirModalServicio() {
-            document.getElementById('modal-servicio').classList.remove('hidden');
+        function filtrarCatalogo(mod, btn) {
+            filtroCatModulo = mod;
+            document.querySelectorAll('.cat-tab').forEach(b => {
+                b.className = 'cat-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 cursor-pointer';
+            });
+            btn.className = 'cat-tab px-3 py-1.5 rounded-lg text-xs font-bold btn-brand cursor-pointer';
+            renderizarCatalogo();
         }
 
-        function cerrarModalServicio() {
-            document.getElementById('modal-servicio').classList.add('hidden');
-        }
+        function renderizarCatalogo() {
+            const tbody = document.getElementById('tabla-catalogo-body');
+            const q = (document.getElementById('cat-search')?.value || '').trim().toLowerCase();
+            const iva = currentTenant?.pais === 'CO' ? 19 : 15;
 
-        async function guardarNuevoServicio(event) {
-            event.preventDefault();
-            
-            const nuevoServicio = {
-                tenantId: currentTenantId,
-                nombre: document.getElementById('input-nombre-serv').value,
-                modulo: document.getElementById('input-modulo-serv').value,
-                precio: parseFloat(document.getElementById('input-precio-serv').value),
-                duracionMinutos: parseInt(document.getElementById('input-duracion-serv').value),
-                activo: true
+            const lista = catalogItems.filter(it => {
+                const okMod = filtroCatModulo === 'todos' || it.modulo === filtroCatModulo;
+                const txt = `${it.nombre} ${(it.sinonimos || []).join(' ')} ${it.sku || ''}`.toLowerCase();
+                return okMod && (!q || txt.includes(q));
+            });
+
+            if (lista.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="p-10 text-center">
+                            <p class="text-sm font-bold text-slate-700">Tu catálogo está vacío todavía</p>
+                            <p class="text-xs text-slate-400 mt-1 mb-4">Haz clic en "Plantillas 1-Clic" para cargar servicios listos según tu país o crea el primero.</p>
+                            <button onclick="cargarPlantillasBase()" class="btn-brand px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">
+                                ✨ Cargar Plantillas 1-Clic
+                            </button>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            const badges = {
+                veterinaria: 'bg-emerald-50 text-emerald-700',
+                spa: 'bg-purple-50 text-purple-700',
+                shop: 'bg-amber-50 text-amber-800',
+                guarderia: 'bg-sky-50 text-sky-700'
             };
 
-            try {
-                const res = await fetch(`${API_BASE}/catalog`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(nuevoServicio)
-                });
-                
-                const data = await res.json();
-                
-                alert('✅ ¡Servicio guardado con éxito! La IA ya lo tomará en cuenta para los tiempos de agenda.');
-                cerrarModalServicio();
-                event.target.reset();
-            } catch (e) {
-                console.error("Error guardando:", e);
-                alert('⚠️ Servicio registrado de manera local en la simulación.');
-                cerrarModalServicio();
+            tbody.innerHTML = lista.map(it => {
+                const pvp = it.impuestoAplicable ? it.precio * (1 + iva / 100) : it.precio;
+                const colTiempoStock = it.tipo === 'producto'
+                    ? `<span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-xs font-bold">Stock: ${it.inventario?.stockActual ?? 0}${it.inventario?.esFraccionado ? ' · Al peso' : ''}</span>`
+                    : `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-mono text-xs font-bold">${it.duracionMinutos} min</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50/70 transition">
+                        <td class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${badges[it.modulo] || 'bg-slate-100 text-slate-600'}">${escapeHtml(it.modulo)}</span>
+                                <span class="font-bold text-slate-800 text-xs sm:text-sm">${escapeHtml(it.nombre)}</span>
+                            </div>
+                            ${it.sinonimos?.length ? `<p class="text-[11px] text-slate-400 mt-1">Sinónimos IA: ${escapeHtml(it.sinonimos.join(', '))}</p>` : ''}
+                            ${it.requisitosPrevios ? `<p class="text-[11px] text-amber-600 mt-0.5"><i class="fa-solid fa-circle-info mr-1"></i>${escapeHtml(it.requisitosPrevios)}</p>` : ''}
+                        </td>
+                        <td class="p-4 text-xs">
+                            <p class="font-semibold text-slate-700">${formatearMoneda(it.precio)}</p>
+                            <span class="text-[10px] font-bold ${it.impuestoAplicable ? 'text-amber-600' : 'text-emerald-600'}">
+                                ${it.impuestoAplicable ? `Gravado +${iva}%` : 'Exento 0%'}
+                            </span>
+                        </td>
+                        <td class="p-4 font-extrabold text-slate-900 text-sm">${formatearMoneda(pvp)}</td>
+                        <td class="p-4">${colTiempoStock}</td>
+                        <td class="p-4 text-right space-x-2">
+                            <button onclick="editarItemCatalogo('${it._id}')" class="text-xs font-bold text-blue-600 hover:bg-blue-50 px-2.5 py-1.5 rounded-lg cursor-pointer">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button onclick="eliminarItemCatalogo('${it._id}')" class="text-xs font-bold text-red-500 hover:bg-red-50 px-2.5 py-1.5 rounded-lg cursor-pointer">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function cargarPlantillasBase() {
+            const res = await fetch(apiUrl('/api/catalog/seed-defaults'), {
+                method: 'POST',
+                credentials: 'include'
+            });
+            const json = await res.json();
+            if (res.ok && json.success) {
+                toast(json.message);
+                await cargarCatalogo();
+                cargarResumen();
+            } else {
+                toast(json.message || 'No se pudieron cargar plantillas', 'error');
             }
         }
 
-        // Arrancar el panel sincronizado con MongoDB
-        inicializarPanelCliente();
+        function toggleCamposTipo() {
+            const esProd = document.getElementById('cat-tipo').value === 'producto';
+            document.getElementById('bloque-inventario').classList.toggle('hidden', !esProd);
+            document.getElementById('wrap-duracion').classList.toggle('hidden', esProd);
+            if (esProd) document.getElementById('cat-modulo').value = 'shop';
+        }
+
+        function sugerirIvaPorModulo() {
+            const mod = document.getElementById('cat-modulo').value;
+            document.getElementById('cat-iva').value = mod === 'veterinaria' ? 'false' : 'true';
+        }
+
+        function abrirModalCatalogo() {
+            document.getElementById('form-catalogo').reset();
+            document.getElementById('cat-id').value = '';
+            document.getElementById('modal-cat-titulo').textContent = 'Nuevo Ítem de Catálogo';
+            document.getElementById('wrap-fraccionado').classList.add('hidden');
+            toggleCamposTipo();
+            sugerirIvaPorModulo();
+            document.getElementById('modal-catalogo').classList.remove('hidden');
+        }
+
+        function cerrarModalCatalogo() {
+            document.getElementById('modal-catalogo').classList.add('hidden');
+        }
+
+        function editarItemCatalogo(id) {
+            const it = catalogItems.find(x => x._id === id);
+            if (!it) return;
+            document.getElementById('cat-id').value = it._id;
+            document.getElementById('modal-cat-titulo').textContent = 'Editar Ítem de Catálogo';
+            document.getElementById('cat-tipo').value = it.tipo || 'servicio';
+            document.getElementById('cat-modulo').value = it.modulo;
+            document.getElementById('cat-nombre').value = it.nombre;
+            document.getElementById('cat-precio').value = it.precio;
+            document.getElementById('cat-duracion').value = it.duracionMinutos || 30;
+            document.getElementById('cat-iva').value = String(Boolean(it.impuestoAplicable));
+            document.getElementById('cat-sinonimos').value = (it.sinonimos || []).join(', ');
+            document.getElementById('cat-desc').value = it.descripcionCorta || '';
+            document.getElementById('cat-req').value = it.requisitosPrevios || '';
+            document.getElementById('cat-sku').value = it.sku || '';
+            document.getElementById('cat-stock').value = it.inventario?.stockActual ?? 0;
+            document.getElementById('cat-stock-min').value = it.inventario?.stockMinimo ?? 3;
+            document.getElementById('cat-costo').value = it.costoCompra ?? 0;
+            document.getElementById('cat-fraccionado').checked = Boolean(it.inventario?.esFraccionado);
+            document.getElementById('cat-peso-bulto').value = it.inventario?.pesoPorBultoGramos ?? '';
+            document.getElementById('cat-precio-kilo').value = it.inventario?.precioPorKilo ?? '';
+            document.getElementById('wrap-fraccionado').classList.toggle('hidden', !it.inventario?.esFraccionado);
+            toggleCamposTipo();
+            document.getElementById('modal-catalogo').classList.remove('hidden');
+        }
+
+        document.getElementById('form-catalogo').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('cat-id').value;
+            const esProd = document.getElementById('cat-tipo').value === 'producto';
+            const esFracc = document.getElementById('cat-fraccionado').checked;
+
+            const payload = {
+                tipo: document.getElementById('cat-tipo').value,
+                modulo: document.getElementById('cat-modulo').value,
+                nombre: document.getElementById('cat-nombre').value.trim(),
+                precio: parseFloat(document.getElementById('cat-precio').value),
+                duracionMinutos: parseInt(document.getElementById('cat-duracion').value, 10) || 30,
+                impuestoAplicable: document.getElementById('cat-iva').value === 'true',
+                requiereCita: !esProd,
+                sinonimos: document.getElementById('cat-sinonimos').value,
+                descripcionCorta: document.getElementById('cat-desc').value.trim(),
+                requisitosPrevios: document.getElementById('cat-req').value.trim(),
+                sku: document.getElementById('cat-sku').value.trim(),
+                costoCompra: parseFloat(document.getElementById('cat-costo').value) || 0,
+                inventario: {
+                    controlarStock: esProd,
+                    stockActual: Number(document.getElementById('cat-stock').value) || 0,
+                    stockMinimo: Number(document.getElementById('cat-stock-min').value) || 3,
+                    esFraccionado: esProd && esFracc,
+                    pesoPorBultoGramos: Number(document.getElementById('cat-peso-bulto').value) || 0,
+                    gramosDisponibles: Number(document.getElementById('cat-peso-bulto').value) || 0,
+                    precioPorKilo: Number(document.getElementById('cat-precio-kilo').value) || 0
+                }
+            };
+
+            const url = id ? apiUrl(`/api/catalog/${id}`) : apiUrl('/api/catalog');
+            const res = await fetch(url, {
+                method: id ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify(payload)
+            });
+            const json = await res.json();
+            if (res.ok && json.success) {
+                toast(id ? 'Ítem actualizado en MongoDB' : 'Ítem guardado en MongoDB');
+                cerrarModalCatalogo();
+                await cargarCatalogo();
+                cargarResumen();
+            } else {
+                toast(json.message || 'Error guardando ítem', 'error');
+            }
+        });
+
+        async function eliminarItemCatalogo(id) {
+            const res = await fetch(apiUrl(`/api/catalog/${id}`), {
+                method: 'DELETE',
+                credentials: 'include'
+            });
+            if (res.ok) {
+                toast('Ítem eliminado del catálogo');
+                await cargarCatalogo();
+                cargarResumen();
+            } else {
+                toast('No se pudo eliminar el ítem', 'error');
+            }
+        }
+
+        // ==========================================================
+        // 4. ESTUDIO DE MARCA BLANCA + COMPRESIÓN AUTOMÁTICA WEBP
+        // ==========================================================
+        function procesarLogoWebP(input) {
+            const file = input.files?.[0];
+            if (!file) return;
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                toast('Solo se permiten imágenes PNG, JPG o WebP (SVG bloqueado)', 'error');
+                input.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxDim = 240;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        const ratio = Math.min(maxDim / w, maxDim / h);
+                        w = Math.round(w * ratio);
+                        h = Math.round(h * ratio);
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+
+                    let dataUrl = canvas.toDataURL('image/webp', 0.78);
+                    if (dataUrl.length > 48000) {
+                        dataUrl = canvas.toDataURL('image/webp', 0.55);
+                    }
+                    logoBase64Temporal = dataUrl;
+                    const kb = Math.round((dataUrl.length * 3) / 4 / 1024);
+                    document.getElementById('logo-size-info').textContent = `✅ Comprimido a WebP (${w}×${h}px · ~${kb} KB). Haz clic en "Guardar Cambios".`;
+                    pintarPreviewLogo();
+                    actualizarVistaPrevia();
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function quitarLogo() {
+            logoBase64Temporal = '';
+            document.getElementById('input-logo-file').value = '';
+            document.getElementById('logo-size-info').textContent = 'Logo retirado. Haz clic en "Guardar Cambios" para confirmar.';
+            pintarPreviewLogo();
+            actualizarVistaPrevia();
+        }
+
+        function pintarPreviewLogo() {
+            const box = document.getElementById('branding-logo-preview');
+            const prevLogo = document.getElementById('prev-logo');
+            if (logoBase64Temporal) {
+                box.innerHTML = `<img src="${escapeHtml(logoBase64Temporal)}" class="w-full h-full object-cover bg-white" alt="Logo">`;
+                prevLogo.innerHTML = `<img src="${escapeHtml(logoBase64Temporal)}" class="w-full h-full object-cover bg-white" alt="Logo">`;
+            } else {
+                box.innerHTML = '<i class="fa-solid fa-paw"></i>';
+                prevLogo.innerHTML = '<i class="fa-solid fa-paw"></i>';
+            }
+        }
+
+        function aplicarPaleta(primario, secundario) {
+            document.getElementById('b-color-primario').value = primario;
+            document.getElementById('b-color-secundario').value = secundario;
+            actualizarVistaPrevia();
+        }
+
+        function actualizarVistaPrevia() {
+            const primario = document.getElementById('b-color-primario').value;
+            const secundario = document.getElementById('b-color-secundario').value;
+            const tema = document.getElementById('b-tema-fondo').value;
+            const fuente = document.getElementById('b-fuente').value;
+            const dist = document.querySelector('input[name="distribucion"]:checked')?.value || 'boutique_tarjetas';
+            const eslogan = document.getElementById('b-eslogan').value || 'Tu eslogan aquí';
+            const bienvenida = document.getElementById('b-bienvenida').value || '¡Hola! 🐾 ¿En qué te ayudamos?';
+            const nombre = document.getElementById('cfg-nombre').value || currentTenant?.nombreNegocio || 'Tu Tienda';
+
+            document.getElementById('hex-primario').textContent = primario;
+            document.getElementById('hex-secundario').textContent = secundario;
+
+            const screen = document.getElementById('phone-screen');
+            const header = document.getElementById('prev-header');
+            const chatCard = document.getElementById('prev-chat-card');
+            const srvCard = document.getElementById('prev-service-card');
+
+            // Tema fondo
+            if (tema === 'oscuro') {
+                screen.className = 'rounded-[28px] overflow-hidden h-[540px] flex flex-col bg-slate-950 text-slate-100';
+                header.className = 'px-4 py-3 border-b border-slate-800 flex items-center gap-2.5 bg-slate-900';
+                chatCard.className = 'rounded-2xl border border-slate-800 overflow-hidden bg-slate-900';
+                srvCard.className = 'rounded-2xl border border-slate-800 p-3 bg-slate-900 flex items-center justify-between';
+            } else if (tema === 'calido') {
+                screen.className = 'rounded-[28px] overflow-hidden h-[540px] flex flex-col bg-[#faf6f0] text-stone-800';
+                header.className = 'px-4 py-3 border-b border-stone-200 flex items-center gap-2.5 bg-[#fffdf9]';
+                chatCard.className = 'rounded-2xl border border-stone-200 overflow-hidden bg-[#fffdf9]';
+                srvCard.className = 'rounded-2xl border border-stone-200 p-3 bg-[#fffdf9] flex items-center justify-between';
+            } else {
+                screen.className = 'rounded-[28px] overflow-hidden h-[540px] flex flex-col bg-slate-50 text-slate-800';
+                header.className = 'px-4 py-3 border-b border-slate-200 flex items-center gap-2.5 bg-white';
+                chatCard.className = 'rounded-2xl border border-slate-200 overflow-hidden bg-white';
+                srvCard.className = 'rounded-2xl border border-slate-200 p-3 bg-white flex items-center justify-between';
+            }
+
+            // Fuente
+            const fonts = {
+                moderna: "'Plus Jakarta Sans', sans-serif",
+                amigable: "'Nunito', sans-serif",
+                clasica: "'Merriweather', serif"
+            };
+            screen.style.fontFamily = fonts[fuente] || fonts.moderna;
+
+            // Colores en botones y hero
+            document.getElementById('prev-logo').style.backgroundColor = primario;
+            document.getElementById('prev-hero').style.background = `linear-gradient(135deg, ${primario}, ${secundario})`;
+            document.getElementById('prev-chat-top').style.backgroundColor = primario;
+            document.getElementById('prev-user-msg').style.backgroundColor = primario;
+            document.getElementById('prev-cta').style.backgroundColor = primario;
+
+            // Distribución
+            const hero = document.getElementById('prev-hero');
+            const tagsDist = {
+                boutique_tarjetas: '✨ Boutique Hero',
+                chat_directo: '💬 Chat Directo',
+                tienda_hibrida: '🛍️ Tienda Híbrida'
+            };
+            hero.classList.toggle('hidden', dist === 'chat_directo');
+            document.getElementById('prev-layout-tag').textContent = tagsDist[dist];
+
+            // Textos
+            document.getElementById('prev-nombre').textContent = nombre;
+            document.getElementById('prev-hero-title').textContent = nombre;
+            document.getElementById('prev-eslogan').textContent = eslogan;
+            document.getElementById('prev-welcome-msg').textContent = bienvenida;
+        }
+
+        async function guardarConfiguracionTienda() {
+            const payload = {
+                nombreNegocio: document.getElementById('cfg-nombre').value.trim(),
+                ciudad: document.getElementById('cfg-ciudad').value.trim(),
+                direccion: document.getElementById('cfg-direccion').value.trim(),
+                telefonoWhatsAppPublico: document.getElementById('cfg-wapp').value.trim(),
+                bancos: document.getElementById('cfg-bancos').value.trim(),
+                horario: {
+                    apertura: parseInt(document.getElementById('cfg-apertura').value, 10) || 9,
+                    cierre: parseInt(document.getElementById('cfg-cierre').value, 10) || 18
+                },
+                branding: {
+                    logoUrl: logoBase64Temporal,
+                    colorPrimario: document.getElementById('b-color-primario').value,
+                    colorSecundario: document.getElementById('b-color-secundario').value,
+                    temaFondo: document.getElementById('b-tema-fondo').value,
+                    fuente: document.getElementById('b-fuente').value,
+                    distribucion: document.querySelector('input[name="distribucion"]:checked')?.value || 'boutique_tarjetas',
+                    eslogan: document.getElementById('b-eslogan').value.trim(),
+                    mensajeBienvenida: document.getElementById('b-bienvenida').value.trim()
+                },
+                whatsappApi: {
+                    usaApiPropia: document.getElementById('cfg-usa-api').checked,
+                    phoneNumberId: document.getElementById('cfg-meta-phone-id').value.trim(),
+                    tokenPlano: document.getElementById('cfg-meta-token').value.trim()
+                }
+            };
+
+            const res = await fetch(apiUrl('/api/tenants/me/config'), {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify(payload)
+            });
+            const json = await res.json();
+            if (res.ok && json.success) {
+                currentTenant = json.data;
+                document.getElementById('cfg-meta-token').value = '';
+                pintarDatosTenant();
+                toast('¡Marca blanca y configuración guardadas! Abre tu portal para verlo en vivo.');
+            } else {
+                toast(json.message || 'Error guardando configuración', 'error');
+            }
+        }
+
+        // ==========================================================
+        // 5. CRM LEADS REALES (SEGURO CONTRA XSS)
+        // ==========================================================
+        async function cargarLeads() {
+            const tbody = document.getElementById('tabla-crm-body');
+            try {
+                const res = await fetch(`/api/dashboard/leads/${encodeURIComponent(currentTenantId)}`, { credentials: 'include' });
+                const json = await res.json();
+                if (!res.ok || !json.success || !json.data.length) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-slate-400 text-xs">Aún no hay prospectos registrados por tu IA.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = json.data.map(l => {
+                    const fecha = new Date(l.createdAt).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+                    const esUrg = String(l.status || '').includes('URGENCIA');
+                    const telLimpio = String(l.phoneNumber || '').replace(/\D/g, '');
+                    const btnWapp = telLimpio.length >= 9
+                        ? `<a href="https://wa.me/${telLimpio}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg"><i class="fa-brands fa-whatsapp"></i> Escribir</a>`
+                        : `<span class="text-[11px] text-slate-400">Chat web</span>`;
+
+                    return `
+                        <tr class="hover:bg-slate-50">
+                            <td class="p-4 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(fecha)}</td>
+                            <td class="p-4">
+                                <p class="font-bold text-slate-800 text-xs">${escapeHtml(l.name)}</p>
+                                <p class="text-[11px] text-slate-400 font-mono">${escapeHtml(l.phoneNumber)}</p>
+                            </td>
+                            <td class="p-4">
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${esUrg ? 'bg-red-100 text-red-700' : 'bg-blue-50 text-blue-700'}">
+                                    ${escapeHtml(l.status || l.businessType || 'Lead')}
+                                </span>
+                            </td>
+                            <td class="p-4 text-xs text-slate-600 max-w-md">${escapeHtml(l.summary)}</td>
+                            <td class="p-4 text-right">${btnWapp}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (_) {
+                tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-red-500 text-xs">Error cargando leads.</td></tr>';
+            }
+        }
+
+        // ==========================================================
+        // 6. EQUIPO Y ROLES
+        // ==========================================================
+        async function cargarEquipo() {
+            const tbody = document.getElementById('tabla-equipo-body');
+            try {
+                const res = await fetch(apiUrl('/api/auth/users'), { credentials: 'include' });
+                const json = await res.json();
+                if (!res.ok || !json.success || !json.data.length) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-slate-400 text-xs">Aún no has creado miembros de tu equipo.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = json.data.map(u => `
+                    <tr class="hover:bg-slate-50 ${!u.activo ? 'opacity-50' : ''}">
+                        <td class="p-4">
+                            <p class="font-bold text-slate-800 text-xs">${escapeHtml(u.nombre)}</p>
+                            <p class="text-[11px] text-slate-400">${escapeHtml(u.email)}</p>
+                        </td>
+                        <td class="p-4"><span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold uppercase">${escapeHtml(u.rol.replace('_', ' '))}</span></td>
+                        <td class="p-4 text-xs text-slate-600">
+                            ${u.registroProfesional ? `<span>Reg: ${escapeHtml(u.registroProfesional)}</span>` : ''}
+                            ${u.comisionPorcentaje ? `<span class="ml-2 text-purple-700 font-bold">${u.comisionPorcentaje}% com.</span>` : (!u.registroProfesional ? '—' : '')}
+                        </td>
+                        <td class="p-4">
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${u.activo ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">
+                                ${u.activo ? 'Activo' : 'Inactivo'}
+                            </span>
+                        </td>
+                        <td class="p-4 text-right">
+                            <button onclick="toggleActivoUsuario('${u._id}', ${!u.activo})" class="text-xs font-bold px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 cursor-pointer">
+                                ${u.activo ? 'Desactivar' : 'Reactivar'}
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (_) {}
+        }
+
+        function abrirModalUsuario() {
+            document.getElementById('form-usuario').reset();
+            document.getElementById('modal-usuario').classList.remove('hidden');
+        }
+        function cerrarModalUsuario() {
+            document.getElementById('modal-usuario').classList.add('hidden');
+        }
+
+        document.getElementById('form-usuario').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const res = await fetch(apiUrl('/api/auth/users'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({
+                    nombre: document.getElementById('u-nombre').value.trim(),
+                    email: document.getElementById('u-email').value.trim(),
+                    password: document.getElementById('u-password').value,
+                    rol: document.getElementById('u-rol').value,
+                    comisionPorcentaje: Number(document.getElementById('u-comision').value) || 0,
+                    registroProfesional: document.getElementById('u-registro').value.trim()
+                })
+            });
+            const json = await res.json();
+            if (res.ok && json.success) {
+                toast('Usuario del equipo creado con éxito');
+                cerrarModalUsuario();
+                cargarEquipo();
+            } else {
+                toast(json.message || 'Error creando usuario', 'error');
+            }
+        });
+
+        async function toggleActivoUsuario(userId, nuevoEstado) {
+            const res = await fetch(apiUrl(`/api/auth/users/${userId}`), {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ activo: nuevoEstado })
+            });
+            if (res.ok) {
+                toast(nuevoEstado ? 'Usuario reactivado' : 'Acceso desactivado de inmediato');
+                cargarEquipo();
+            }
+        }
+
+        inicializarApp();
     </script>
-    <script src="js/simulador.js"></script>
+    <script src="/js/simulador.js"></script>
 </body>
 </html>
