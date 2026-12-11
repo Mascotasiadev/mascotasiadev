@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>Carnet Digital de Mascota · MascotasIADev</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --brand-primary: #2563eb;
+            --brand-secondary: #0f172a;
+        }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .btn-brand { background-color: var(--brand-primary); color: #ffffff; }
+        .btn-brand:hover { filter: brightness(0.92); }
+        .text-brand { color: var(--brand-primary); }
+        .bg-brand-soft { background-color: color-mix(in srgb, var(--brand-primary) 12%, transparent); }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800 pb-10">
+
+    <!-- Toast -->
+    <div id="toast-box" class="fixed top-4 right-4 left-4 sm:left-auto z-50 max-w-sm ml-auto space-y-2"></div>
+
+    <!-- Estado de carga -->
+    <div id="state-loading" class="min-h-screen flex flex-col items-center justify-center p-6 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-blue-600/10 text-blue-600 flex items-center justify-center text-2xl mb-3">
+            <i class="fa-solid fa-paw fa-bounce"></i>
+        </div>
+        <p class="text-sm font-semibold text-slate-500">Abriendo carnet digital seguro...</p>
+    </div>
+
+    <!-- Estado inválido o revocado -->
+    <div id="state-error" class="hidden min-h-screen flex flex-col items-center justify-center p-6 text-center max-w-sm mx-auto">
+        <div class="w-16 h-16 rounded-3xl bg-red-100 text-red-600 flex items-center justify-center text-2xl mb-4">
+            <i class="fa-solid fa-lock"></i>
+        </div>
+        <h1 class="text-xl font-extrabold text-slate-900">Enlace inválido o revocado</h1>
+        <p class="text-sm text-slate-500 mt-1.5 leading-relaxed">
+            Este carnet privado fue desactivado por seguridad o el enlace está incompleto. Solicita uno nuevo a tu veterinaria o ingresa desde su portal con tu código de placa.
+        </p>
+    </div>
+
+    <!-- Contenido principal -->
+    <div id="app-carnet" class="hidden max-w-xl mx-auto px-4 pt-5 space-y-4">
+
+        <!-- Cabecera clínica -->
+        <header class="bg-white rounded-2xl border border-slate-200/80 px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
+            <div class="flex items-center gap-3 min-w-0">
+                <div id="cli-logo" class="w-10 h-10 rounded-xl btn-brand flex items-center justify-center text-white overflow-hidden shrink-0">
+                    <i class="fa-solid fa-hospital"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Carnet Digital Oficial</p>
+                    <h2 id="cli-nombre" class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">Clínica</h2>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <a id="cli-portal-btn" href="#" class="bg-brand-soft text-brand text-[11px] font-bold px-3 py-1.5 rounded-xl hover:opacity-85 transition">
+                    Agendar Cita
+                </a>
+                <a id="cli-wapp-btn" href="#" target="_blank" rel="noopener noreferrer" class="hidden w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center hover:bg-emerald-700 transition" title="WhatsApp Clínica">
+                    <i class="fa-brands fa-whatsapp text-sm"></i>
+                </a>
+            </div>
+        </header>
+
+        <!-- Monitor Pet Spa en vivo (solo visible si la mascota está hoy en peluquería) -->
+        <section id="banner-spa-vivo" class="hidden bg-white rounded-3xl border-2 border-purple-300 p-5 shadow-md space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-purple-600 animate-pulse"></span>
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-purple-700">Pet Spa en Vivo</span>
+                </div>
+                <button onclick="cargarCarnet()" class="text-[11px] font-bold text-purple-600 hover:underline cursor-pointer">
+                    <i class="fa-solid fa-rotate mr-1"></i>Actualizar
+                </button>
+            </div>
+            <div>
+                <p id="spa-live-titulo" class="text-sm font-extrabold text-slate-900"></p>
+                <p id="spa-live-sub" class="text-xs text-slate-500 mt-0.5"></p>
+            </div>
+            <div id="spa-live-steps" class="grid grid-cols-4 gap-1.5 pt-1 text-center text-[10px] font-bold"></div>
+        </section>
+
+        <!-- Tarjeta Identidad de la Mascota -->
+        <section class="rounded-3xl text-white p-6 shadow-lg relative overflow-hidden" style="background: linear-gradient(135deg, var(--brand-primary), var(--brand-secondary));">
+            <div class="flex items-center gap-4">
+                <div id="pet-foto" class="w-20 h-20 rounded-2xl bg-white/20 border-2 border-white/60 flex items-center justify-center text-3xl overflow-hidden shrink-0 shadow-sm">
+                    <i class="fa-solid fa-paw"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 id="pet-nombre" class="text-2xl font-extrabold leading-tight truncate"></h1>
+                        <span id="badge-perdido-top" class="hidden bg-red-600 text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full animate-pulse">🚨 PERDIDO</span>
+                    </div>
+                    <p id="pet-detalles" class="text-xs text-white/90 mt-0.5"></p>
+                    <p id="pet-dueno" class="text-[11px] text-white/75 mt-1"></p>
+                    <span id="pet-qr-code" class="inline-block mt-2 text-[10px] font-mono font-bold bg-black/25 px-2.5 py-0.5 rounded-full"></span>
+                </div>
+            </div>
+
+            <div id="pet-alertas-medicas" class="hidden mt-4 bg-black/20 rounded-2xl p-3 text-xs space-y-1"></div>
+        </section>
+
+        <!-- Pestañas -->
+        <nav class="bg-white rounded-2xl border border-slate-200/80 p-1.5 grid grid-cols-4 gap-1 text-[11px] font-bold shadow-xs">
+            <button data-tab="vacunas" onclick="cambiarTab('vacunas', this)" class="carnet-tab btn-brand py-2 rounded-xl cursor-pointer transition">
+                <i class="fa-solid fa-syringe block sm:inline sm:mr-1 mb-0.5 sm:mb-0"></i>Vacunas
+            </button>
+            <button data-tab="citas" onclick="cambiarTab('citas', this)" class="carnet-tab text-slate-600 hover:bg-slate-100 py-2 rounded-xl cursor-pointer transition">
+                <i class="fa-regular fa-calendar block sm:inline sm:mr-1 mb-0.5 sm:mb-0"></i>Citas
+            </button>
+            <button data-tab="recetas" onclick="cambiarTab('recetas', this)" class="carnet-tab text-slate-600 hover:bg-slate-100 py-2 rounded-xl cursor-pointer transition">
+                <i class="fa-solid fa-file-medical block sm:inline sm:mr-1 mb-0.5 sm:mb-0"></i>Recetas
+            </button>
+            <button data-tab="emergencia" onclick="cambiarTab('emergencia', this)" class="carnet-tab text-slate-600 hover:bg-slate-100 py-2 rounded-xl cursor-pointer transition">
+                <i class="fa-solid fa-bullhorn block sm:inline sm:mr-1 mb-0.5 sm:mb-0"></i>Placa QR
+            </button>
+        </nav>
+
+        <!-- TAB 1: VACUNAS -->
+        <section id="tab-vacunas" class="space-y-3"></section>
+
+        <!-- TAB 2: PRÓXIMAS CITAS -->
+        <section id="tab-citas" class="hidden space-y-3"></section>
+
+        <!-- TAB 3: RECETAS -->
+        <section id="tab-recetas" class="hidden space-y-3"></section>
+
+        <!-- TAB 4: PLACA QR Y MODO PERDIDO -->
+        <section id="tab-emergencia" class="hidden space-y-4">
+            <div class="bg-white border border-red-200 rounded-3xl p-5 shadow-xs space-y-4 text-xs">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase bg-red-50 text-red-700 px-2.5 py-0.5 rounded-full">
+                            <i class="fa-solid fa-shield-dog"></i> Control de Emergencia
+                        </span>
+                        <h3 class="text-sm font-extrabold text-slate-900 mt-1.5">Modo Mascota Perdida</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                            Si tu mascota se extravía, activa esta alerta al instante. Su Placa QR mostrará tu teléfono directo y un banner rojo de emergencia.
+                        </p>
+                    </div>
+                    <label class="inline-flex items-center cursor-pointer shrink-0 pt-1">
+                        <input id="owner-lost-toggle" type="checkbox" class="w-5 h-5 accent-red-600">
+                    </label>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase mb-1">Mensaje para quien la encuentre</label>
+                        <input id="owner-lost-msg" type="text" maxlength="220" placeholder="Ej: Se perdió cerca del parque, responde a su nombre..."
+                            class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-red-500">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase mb-1">Recompensa (opcional)</label>
+                        <input id="owner-lost-reward" type="text" maxlength="70" placeholder="Ej: $50 USD"
+                            class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-red-500">
+                    </div>
+                </div>
+
+                <button id="btn-save-lost" onclick="guardarModoPerdidoDueno()"
+                    class="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold py-3 rounded-xl shadow-sm transition cursor-pointer">
+                    Guardar Estado en la Placa QR
+                </button>
+            </div>
+
+            <div id="owner-last-gps" class="bg-white border border-slate-200/80 rounded-2xl p-4 text-xs"></div>
+
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between gap-3 text-xs">
+                <div>
+                    <p class="font-bold text-slate-800">Vista pública de la Placa QR</p>
+                    <p class="text-[11px] text-slate-500">Revisa cómo ve el collar alguien que lo escanee en la calle.</p>
+                </div>
+                <a id="link-ver-placa" href="#" target="_blank" rel="noopener noreferrer" class="btn-brand px-3.5 py-2 rounded-xl font-bold shrink-0">
+                    Ver Placa ↗
+                </a>
+            </div>
+        </section>
+
+        <footer class="text-center text-[11px] text-slate-400 pt-4">
+            <p><i class="fa-solid fa-lock mr-1"></i> Enlace privado y personal · No lo compartas con desconocidos.</p>
+        </footer>
+    </div>
+
+    <script>
+        let dataCarnet = null;
+        const token = extraerToken();
+
+        function extraerToken() {
+            const m = window.location.pathname.match(/\/mi-mascota\/([a-f0-9]+)/i);
+            return m ? m[1].toLowerCase() : '';
+        }
+
+        function escapeHtml(str = '') {
+            return String(str)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function toast(msg, tipo = 'ok') {
+            const box = document.getElementById('toast-box');
+            const el = document.createElement('div');
+            el.className = `${tipo === 'error' ? 'bg-red-600' : 'bg-slate-900'} text-white px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold`;
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => el.remove(), 3600);
+        }
+
+        function cambiarTab(tab, btn) {
+            ['vacunas', 'citas', 'recetas', 'emergencia'].forEach(t => {
+                document.getElementById(`tab-${t}`)?.classList.toggle('hidden', t !== tab);
+            });
+            document.querySelectorAll('.carnet-tab').forEach(b => {
+                b.className = 'carnet-tab text-slate-600 hover:bg-slate-100 py-2 rounded-xl cursor-pointer transition';
+            });
+            if (btn) btn.className = 'carnet-tab btn-brand py-2 rounded-xl cursor-pointer transition';
+        }
+
+        async function cargarCarnet() {
+            if (!token) return mostrarError();
+            try {
+                const res = await fetch(`/api/pets/public/carnet/${encodeURIComponent(token)}`);
+                const json = await res.json();
+                if (!res.ok || !json.success || !json.data) return mostrarError();
+                dataCarnet = json.data;
+                pintarCarnet();
+            } catch (_) {
+                mostrarError();
+            }
+        }
+
+        function mostrarError() {
+            document.getElementById('state-loading').classList.add('hidden');
+            document.getElementById('state-error').classList.remove('hidden');
+        }
+
+        function pintarCarnet() {
+            const p = dataCarnet;
+            const c = p.clinica || {};
+
+            if (c.colorPrimario) document.documentElement.style.setProperty('--brand-primary', c.colorPrimario);
+            if (c.colorSecundario) document.documentElement.style.setProperty('--brand-secondary', c.colorSecundario);
+
+            document.title = `Carnet de ${p.nombre} · ${c.nombreNegocio || 'MascotasIADev'}`;
+            document.getElementById('cli-nombre').textContent = c.nombreNegocio || 'Veterinaria';
+            document.getElementById('cli-portal-btn').href = c.slug ? `/c/${encodeURIComponent(c.slug)}` : '#';
+
+            if (c.logoUrl) {
+                document.getElementById('cli-logo').innerHTML = `<img src="${escapeHtml(c.logoUrl)}" class="w-full h-full object-cover bg-white" alt="Logo">`;
+            }
+
+            const telCli = String(c.telefonoWhatsAppPublico || '').replace(/\D/g, '');
+            if (telCli) {
+                const waBtn = document.getElementById('cli-wapp-btn');
+                waBtn.href = `https://wa.me/${telCli}?text=${encodeURIComponent(`Hola ${c.nombreNegocio}, te escribo desde el Carnet Digital de ${p.nombre} (${p.qrCode}) 🐾`)}`;
+                waBtn.classList.remove('hidden');
+                waBtn.classList.add('flex');
+            }
+
+            // Identidad mascota
+            document.getElementById('pet-nombre').textContent = p.nombre;
+            document.getElementById('pet-detalles').textContent = `${p.especie.toUpperCase()} · ${p.raza || 'Mestizo'}${p.pesoKg ? ' · ' + p.pesoKg + ' kg' : ''}${p.esterilizado ? ' · Esterilizado' : ''}`;
+            document.getElementById('pet-dueno').textContent = p.duenoNombre ? `Familia: ${p.duenoNombre}` : '';
+            document.getElementById('pet-qr-code').textContent = `Placa ID: ${p.qrCode}`;
+            document.getElementById('badge-perdido-top').classList.toggle('hidden', !p.modoPerdido?.activo);
+
+            if (p.fotoUrl) {
+                document.getElementById('pet-foto').innerHTML = `<img src="${escapeHtml(p.fotoUrl)}" alt="${escapeHtml(p.nombre)}" class="w-full h-full object-cover">`;
+            }
+
+            const boxMed = document.getElementById('pet-alertas-medicas');
+            if (p.alergias || p.condicionesMedicas) {
+                boxMed.innerHTML = `
+                    ${p.alergias ? `<p>⚠️ <strong>Alergias:</strong> ${escapeHtml(p.alergias)}</p>` : ''} ${p.condicionesMedicas ? `<p>🩺 <strong>Condición:</strong> ${escapeHtml(p.condicionesMedicas)}</p>` : ''}
+                `;
+                boxMed.classList.remove('hidden');
+            } else {
+                boxMed.classList.add('hidden');
+            }
+
+            pintarSpaVivo(p.spaActivo);
+            pintarVacunas(p.vacunas || []);
+            pintarCitas(p.proximasCitas || [], c.slug);
+            pintarRecetas(p.recetas || []);
+            pintarEmergencia(p);
+
+            document.getElementById('state-loading').classList.add('hidden');
+            document.getElementById('app-carnet').classList.remove('hidden');
+        }
+
+        function pintarSpaVivo(spa) {
+            const box = document.getElementById('banner-spa-vivo');
+            if (!spa) {
+                box.classList.add('hidden');
+                return;
+            }
+            const etapas = [
+                { key: 'espera', label: 'Espera' },
+                { key: 'bano', label: 'Baño' },
+                { key: 'secado_corte', label: 'Secado' },
+                { key: 'listo', label: '¡Listo!' }
+            ];
+            const idxActual = Math.max(0, etapas.findIndex(e => e.key === spa.estado));
+
+            document.getElementById('spa-live-titulo').textContent = spa.estado === 'listo'
+                ? `✨ ¡${dataCarnet.nombre} ya está listo para recoger!`
+                : `${dataCarnet.nombre} está en ${etapas[idxActual].label} · ${spa.servicio}`;
+            document.getElementById('spa-live-sub').textContent = `Estilista: ${spa.groomerNombre || 'Equipo Spa'}`;
+
+            document.getElementById('spa-live-steps').innerHTML = etapas.map((e, i) => {
+                const activo = i <= idxActual;
+                const cls = i === idxActual && spa.estado === 'listo'
+                    ? 'bg-emerald-600 text-white'
+                    : activo ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-400';
+                return `<div class="${cls} py-1.5 rounded-lg">${e.label}</div>`;
+            }).join('');
+
+            box.classList.remove('hidden');
+        }
+
+        function pintarVacunas(lista) {
+            const cont = document.getElementById('tab-vacunas');
+            if (!lista.length) {
+                cont.innerHTML = `
+                    <div class="bg-white border border-slate-200/80 rounded-2xl p-8 text-center text-xs text-slate-400">
+                        <i class="fa-solid fa-syringe text-2xl mb-2 opacity-50"></i>
+                        <p class="font-bold text-slate-600">Aún no hay vacunas registradas</p>
+                        <p class="mt-1">Tu veterinaria irá cargando aquí cada vacuna y fecha de refuerzo.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const hoy = new Date();
+            const en15Dias = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
+
+            cont.innerHTML = lista.map(v => {
+                const fApl = v.fechaAplicacion ? new Date(v.fechaAplicacion).toLocaleDateString('es-EC') : '-';
+                const fProx = v.proximaDosis ? new Date(v.proximaDosis) : null;
+                let badge = '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Sin refuerzo</span>';
+                if (fProx) {
+                    const fProxTxt = fProx.toLocaleDateString('es-EC');
+                    if (fProx < hoy) {
+                        badge = `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-100 text-red-700">⚠️ Vencida (${fProxTxt})</span>`;
+                    } else if (fProx <= en15Dias) {
+                        badge = `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">⏰ Pronto (${fProxTxt})</span>`;
+                    } else {
+                        badge = `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">✓ Refuerzo ${fProxTxt}</span>`;
+                    }
+                }
+
+                return `
+                    <article class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div>
+                            <h3 class="font-extrabold text-sm text-slate-900">💉 ${escapeHtml(v.nombre)}</h3>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Aplicada: ${escapeHtml(fApl)} ${v.lote ? '· Lote ' + escapeHtml(v.lote) : ''}</p>
+                            ${v.veterinario ? `<p class="text-[11px] text-slate-400">Vet: ${escapeHtml(v.veterinario)}</p>` : ''}
+                        </div>
+                        <div class="self-start sm:self-center">${badge}</div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function pintarCitas(citas, slug) {
+            const cont = document.getElementById('tab-citas');
+            const portalUrl = slug ? `/c/${encodeURIComponent(slug)}` : '#';
+
+            if (!citas.length) {
+                cont.innerHTML = `
+                    <div class="bg-white border border-slate-200/80 rounded-2xl p-8 text-center text-xs space-y-3">
+                        <i class="fa-regular fa-calendar-check text-2xl text-slate-300"></i>
+                        <p class="font-bold text-slate-700">No tienes citas próximas agendadas</p>
+                        <a href="${portalUrl}" class="inline-block btn-brand px-4 py-2 rounded-xl font-bold">
+                            Agendar Nueva Cita ↗
+                        </a>
+                    </div>
+                `;
+                return;
+            }
+
+            cont.innerHTML = citas.map(c => {
+                const fecha = new Intl.DateTimeFormat('es-EC', {
+                    timeZone: 'America/Guayaquil', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+                }).format(new Date(c.fechaInicio));
+
+                return `
+                    <article class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-extrabold text-brand uppercase">${escapeHtml(fecha)}</p>
+                            <h3 class="font-extrabold text-sm text-slate-900 mt-0.5">${escapeHtml(c.servicio)}</h3>
+                            <p class="text-[11px] text-slate-500">Paciente: ${escapeHtml(c.nombreMascota || dataCarnet.nombre)}</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-extrabold shrink-0">${escapeHtml(c.estado)}</span>
+                    </article>
+                `;
+            }).join('') + `
+                <div class="text-center pt-1">
+                    <a href="${portalUrl}" class="inline-block text-xs font-bold text-brand hover:underline">+ Solicitar otra cita online ↗</a>
+                </div>
+            `;
+        }
+
+        function pintarRecetas(recetas) {
+            const cont = document.getElementById('tab-recetas');
+            if (!recetas.length) {
+                cont.innerHTML = `
+                    <div class="bg-white border border-slate-200/80 rounded-2xl p-8 text-center text-xs text-slate-400">
+                        <i class="fa-solid fa-file-medical text-2xl mb-2 opacity-50"></i>
+                        <p class="font-bold text-slate-600">Sin recetas registradas</p>
+                        <p class="mt-1">Aquí aparecerán las indicaciones y recetas de tus consultas veterinarias.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            cont.innerHTML = recetas.map((r, idx) => {
+                const fecha = r.fecha ? new Date(r.fecha).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+                return `
+                    <article class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs space-y-2.5 text-xs">
+                        <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                            <div>
+                                <p class="font-extrabold text-slate-900 text-sm">🩺 ${escapeHtml(r.motivo)}</p>
+                                <p class="text-[11px] text-slate-500">${escapeHtml(fecha)} · Dr/a. ${escapeHtml(r.veterinarioNombre || '')}</p>
+                            </div>
+                            ${r.receta ? `<button onclick="imprimirRecetaDueno(${idx})" class="bg-slate-900 text-white px-3 py-1.5 rounded-xl font-bold text-[11px] cursor-pointer shrink-0"><i class="fa-solid fa-print mr-1"></i>Imprimir</button>` : ''}
+                        </div>
+                        ${r.receta ? `<p class="whitespace-pre-wrap text-slate-700 leading-relaxed bg-slate-50 rounded-xl p-3">${escapeHtml(r.receta)}</p>` : '<p class="text-slate-400 italic">Consulta de control sin receta adjunta.</p>'}
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function imprimirRecetaDueno(idx) {
+            const p = dataCarnet;
+            const r = p?.recetas?.[idx];
+            if (!p || !r) return;
+            const c = p.clinica || {};
+            const win = window.open('', '_blank', 'width=640,height=760');
+            if (!win) return;
+
+            win.document.write(`
+                <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Receta ${escapeHtml(p.nombre)}</title>
+                <style>
+                    body { font-family: sans-serif; padding: 28px; color: #0f172a; max-width: 620px; margin: 0 auto; }
+                    .head { border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; }
+                    .box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; margin-bottom: 14px; font-size: 13px; }
+                    pre { white-space: pre-wrap; font-family: sans-serif; line-height: 1.6; font-size: 14px; }
+                    .foot { margin-top: 30px; border-top: 1px solid #cbd5e1; padding-top: 10px; font-size: 12px; color: #475569; }
+                </style></head><body>
+                    <div class="head">
+                        <div><h2 style="margin:0;">${escapeHtml(c.nombreNegocio || 'Veterinaria')}</h2><p style="margin:4px 0 0;font-size:12px;">${escapeHtml(c.ciudad || '')}</p></div>
+                        <div style="text-align:right;font-size:12px;"><strong>RECETA MÉDICA</strong><br>${r.fecha ? new Date(r.fecha).toLocaleDateString('es-EC') : ''}</div>
+                    </div>
+                    <div class="box">
+                        <strong>Paciente:</strong> ${escapeHtml(p.nombre)} (${escapeHtml(p.raza || p.especie)}) · <strong>Peso:</strong> ${r.pesoKg || p.pesoKg || 'N/D'} kg<br>
+                        <strong>Motivo:</strong> ${escapeHtml(r.motivo)}
+                    </div>
+                    <pre>${escapeHtml(r.receta)}</pre>
+                    <div class="foot"><strong>Médico Veterinario:</strong> ${escapeHtml(r.veterinarioNombre || '')} ${r.registroProfesional ? '· Reg: ' + escapeHtml(r.registroProfesional) : ''}</div>
+                </body></html>
+            `);
+            win.document.close();
+            setTimeout(() => win.print(), 300);
+        }
+
+        function pintarEmergencia(p) {
+            document.getElementById('owner-lost-toggle').checked = Boolean(p.modoPerdido?.activo);
+            document.getElementById('owner-lost-msg').value = p.modoPerdido?.mensajeAlerta || '';
+            document.getElementById('owner-lost-reward').value = p.modoPerdido?.recompensa || '';
+            document.getElementById('link-ver-placa').href = `/p/${encodeURIComponent(p.qrCode)}`;
+
+            const box = document.getElementById('owner-last-gps');
+            const gps = p.modoPerdido?.ultimoEscaneoGps;
+            if (!gps || (!gps.fecha && !gps.lat)) {
+                box.innerHTML = '<p class="font-bold text-slate-700 mb-1"><i class="fa-solid fa-location-dot text-blue-600 mr-1"></i>Último Escaneo GPS</p><p class="text-slate-400">Nadie ha reportado un escaneo GPS todavía.</p>';
+                return;
+            }
+            const fecha = gps.fecha ? new Date(gps.fecha).toLocaleString('es-EC', { timeZone: 'America/Guayaquil' }) : '';
+            const maps = (gps.lat !== null && gps.lng !== null)
+                ? `<a href="https://maps.google.com/?q=${gps.lat},${gps.lng}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 mt-2 bg-blue-600 text-white px-3 py-1.5 rounded-lg font-bold">🗺️ Ver ubicación en Google Maps ↗</a>`
+                : '';
+            box.innerHTML = `
+                <p class="font-bold text-slate-800 mb-1"><i class="fa-solid fa-location-dot text-red-600 mr-1"></i>Último Escaneo Reportado</p>
+                <p class="text-slate-500">Fecha: <strong>${escapeHtml(fecha)}</strong></p>
+                ${gps.telefonoReportante ? `<p class="text-slate-700 mt-1">📞 Teléfono reportante: <strong class="font-mono">${escapeHtml(gps.telefonoReportante)}</strong></p>` : ''}
+                ${gps.notaReportante ? `<p class="text-slate-600 mt-1">💬 "${escapeHtml(gps.notaReportante)}"</p>` : ''}
+                ${maps}
+            `;
+        }
+
+        async function guardarModoPerdidoDueno() {
+            const btn = document.getElementById('btn-save-lost');
+            btn.disabled = true;
+            try {
+                const payload = {
+                    activo: document.getElementById('owner-lost-toggle').checked,
+                    mensajeAlerta: document.getElementById('owner-lost-msg').value.trim(),
+                    recompensa: document.getElementById('owner-lost-reward').value.trim()
+                };
+                const res = await fetch(`/api/pets/public/carnet/${encodeURIComponent(token)}/lost-mode`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const json = await res.json();
+                if (res.ok && json.success) {
+                    dataCarnet.modoPerdido = json.modoPerdido;
+                    document.getElementById('badge-perdido-top').classList.toggle('hidden', !payload.activo);
+                    toast(json.message);
+                } else {
+                    toast(json.message || 'No se pudo actualizar', 'error');
+                }
+            } catch (_) {
+                toast('Error de conexión', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        cargarCarnet();
+    </script>
+</body>
+</html>

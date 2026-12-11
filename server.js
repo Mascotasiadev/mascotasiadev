@@ -4,7 +4,6 @@ const mongoose = require('mongoose');
 const cookieParser = require('cookie-parser');
 const path = require('path');
 
-// 0. VALIDACIÓN FAIL-CLOSED EN PRODUCCIÓN
 if (process.env.NODE_ENV === 'production') {
     const obligatorias = ['MONGO_URI', 'JWT_SECRET', 'ENCRYPTION_KEY', 'GEMINI_API_KEY', 'META_VERIFY_TOKEN'];
     const faltantes = obligatorias.filter(k => !process.env[k] || process.env[k].trim().length < 8);
@@ -46,7 +45,6 @@ app.use(helmetMiddleware);
 app.use(corsMiddleware);
 app.use(cookieParser());
 
-// 150kb permite fotos WebP comprimidas y firmas digitales táctiles sin abrir DoS
 app.use(express.json({
     limit: '150kb',
     verify: (req, res, buf) => {
@@ -72,6 +70,12 @@ app.get('/superadmin', (req, res) => res.sendFile(path.join(__dirname, 'public',
 app.get('/panel', (req, res) => res.render('panel'));
 app.get('/c/:slug', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tienda.html')));
 app.get('/p/:codigo', (req, res) => res.sendFile(path.join(__dirname, 'public', 'placa-qr.html')));
+app.get('/mi-mascota/:token', (req, res) => {
+    // Evita que el token privado se filtre en cabeceras Referer al abrir WhatsApp o Google Maps
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(path.join(__dirname, 'public', 'carnet.html'));
+});
 
 // 3. API BLINDADA (Rate Limit + Anti-CSRF)
 app.use('/api', generalApiLimiter);
@@ -167,7 +171,7 @@ mongoose.connect(process.env.MONGO_URI)
         await inicializarDatosBase();
 
         app.listen(PORT, () => {
-            console.log(`🚀 MascotasIADev blindado (v3.0) corriendo en http://localhost:${PORT}`);
+            console.log(`🚀 MascotasIADev blindado (v3.5) corriendo en http://localhost:${PORT}`);
         });
     })
     .catch(err => {

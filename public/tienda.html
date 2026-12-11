@@ -37,7 +37,7 @@
         <p class="text-sm font-semibold text-slate-500">Cargando portal de atención...</p>
     </div>
 
-    <!-- Pantalla de error / tienda no encontrada -->
+    <!-- Pantalla de error -->
     <div id="estado-error" class="hidden min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <div class="w-16 h-16 rounded-3xl bg-red-100 text-red-600 flex items-center justify-center text-2xl mb-4">
             <i class="fa-solid fa-store-slash"></i>
@@ -49,8 +49,8 @@
     <!-- Portal Marca Blanca -->
     <div id="app-portal" class="hidden min-h-screen flex flex-col">
         <header id="portal-header" class="sticky top-0 z-30 backdrop-blur-md border-b">
-            <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
-                <div class="flex items-center gap-3.5 min-w-0">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
                     <div id="brand-logo-box" class="w-11 h-11 rounded-2xl btn-brand flex items-center justify-center text-lg shadow-sm overflow-hidden shrink-0">
                         <i class="fa-solid fa-paw"></i>
                     </div>
@@ -61,10 +61,14 @@
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0">
-                    <span id="badge-horario" class="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border opacity-85">
+                    <span id="badge-horario" class="hidden lg:inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border opacity-85">
                         <i class="fa-regular fa-clock text-brand"></i>
                         <span id="txt-horario"></span>
                     </span>
+                    <button onclick="abrirModalCarnet()" class="bg-brand-soft text-brand hover:opacity-85 px-3 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-id-card"></i>
+                        <span>Mi Carnet</span>
+                    </button>
                     <a id="btn-wapp-header" href="#" target="_blank" rel="noopener noreferrer"
                         class="hidden items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm transition">
                         <i class="fa-brands fa-whatsapp text-sm"></i>
@@ -74,12 +78,46 @@
             </div>
         </header>
 
-        <!-- Contenedor adaptable a las 3 distribuciones -->
         <main id="portal-layout" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6"></main>
 
         <footer class="py-5 text-center text-[11px] opacity-60 border-t mt-8">
             <span id="footer-info"></span> · Impulsado por MascotasIADev
         </footer>
+    </div>
+
+    <!-- MODAL: CONSULTAR MI CARNET DIGITAL (SIN CONTRASEÑA) -->
+    <div id="modal-carnet-lookup" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+        <div class="bg-white text-slate-800 rounded-3xl w-full max-w-sm p-6 shadow-2xl space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase bg-brand-soft text-brand px-2.5 py-0.5 rounded-full">
+                        <i class="fa-solid fa-shield-halved"></i> Acceso Seguro
+                    </span>
+                    <h3 class="text-lg font-extrabold text-slate-900 mt-1">Mi Carnet Digital</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Consulta vacunas, recetas, citas y el estado de Pet Spa sin contraseñas.</p>
+                </div>
+                <button onclick="cerrarModalCarnet()" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+
+            <form id="form-carnet-lookup" onsubmit="consultarCarnetDueno(event)" class="space-y-3.5 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-600 uppercase mb-1">Código de Placa QR *</label>
+                    <input id="carnet-qr" type="text" required maxlength="20" placeholder="Ej: M-A1B2C3D4"
+                        class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono uppercase outline-none ring-brand">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 uppercase mb-1">Últimos 4 dígitos de tu celular *</label>
+                    <input id="carnet-last4" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" required placeholder="Ej: 1967"
+                        class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono tracking-widest outline-none ring-brand">
+                </div>
+
+                <div id="carnet-error" class="hidden text-xs bg-red-50 border border-red-200 text-red-700 rounded-xl px-3 py-2 font-semibold"></div>
+
+                <button id="btn-carnet-submit" type="submit" class="w-full btn-brand py-3 rounded-xl font-extrabold text-xs shadow-sm cursor-pointer">
+                    Abrir Carnet de mi Mascota 🐾
+                </button>
+            </form>
+        </div>
     </div>
 
     <script>
@@ -106,11 +144,57 @@
 
         function escapeHtml(str = '') {
             return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function abrirModalCarnet() {
+            document.getElementById('carnet-error').classList.add('hidden');
+            document.getElementById('form-carnet-lookup').reset();
+            document.getElementById('modal-carnet-lookup').classList.remove('hidden');
+            document.getElementById('carnet-qr').focus();
+        }
+
+        function cerrarModalCarnet() {
+            document.getElementById('modal-carnet-lookup').classList.add('hidden');
+        }
+
+        async function consultarCarnetDueno(e) {
+            e.preventDefault();
+            const errBox = document.getElementById('carnet-error');
+            const btn = document.getElementById('btn-carnet-submit');
+            errBox.classList.add('hidden');
+
+            const qrCode = document.getElementById('carnet-qr').value.trim().toUpperCase();
+            const last4 = document.getElementById('carnet-last4').value.replace(/\D/g, '');
+            if (last4.length !== 4) {
+                errBox.textContent = 'Ingresa exactamente los últimos 4 dígitos de tu celular.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Verificando...';
+            try {
+                const res = await fetch('/api/pets/public/owner-lookup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ slug, qrCode, last4 })
+                });
+                const json = await res.json();
+                if (res.ok && json.success && json.carnetUrl) {
+                    window.location.href = json.carnetUrl;
+                } else {
+                    errBox.textContent = json.message || 'Datos incorrectos.';
+                    errBox.classList.remove('hidden');
+                }
+            } catch (_) {
+                errBox.textContent = 'Error de conexión. Intenta nuevamente.';
+                errBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Abrir Carnet de mi Mascota 🐾';
+            }
         }
 
         function formatearPrecio(base, gravado) {
@@ -273,7 +357,6 @@
                                 class="w-full rounded-xl border pl-8 pr-3 py-1.5 text-xs outline-none ring-brand ${esOscuro ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-800'}">
                         </div>
                     </div>
-
                     <div id="grid-catalogo" class="grid ${cols} gap-3.5"></div>
                 </section>
             `;
@@ -332,8 +415,7 @@
                                 <p class="text-[10px] opacity-60">${item.impuestoAplicable ? 'IVA incluido' : 'Exento 0% IVA'}</p>
                             </div>
                             <div class="flex items-center gap-1.5">
-                                <button onclick="consultarServicioPorIndice(${idxReal})"
-                                    class="btn-brand px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">
+                                <button onclick="consultarServicioPorIndice(${idxReal})" class="btn-brand px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">
                                     ${item.requiereCita ? 'Agendar' : 'Consultar'}
                                 </button>
                                 ${wappItem ? `<a href="${wappItem}" target="_blank" rel="noopener noreferrer" title="Pedir por WhatsApp" class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 hover:bg-emerald-600 hover:text-white flex items-center justify-center transition"><i class="fa-brands fa-whatsapp"></i></a>` : ''}

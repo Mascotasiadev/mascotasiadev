@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 
 const VaccineSchema = new mongoose.Schema({
@@ -30,6 +31,16 @@ const ClinicalRecordSchema = new mongoose.Schema({
 const PetSchema = new mongoose.Schema({
     tenantId: { type: String, required: true, index: true },
     qrCode: { type: String, required: true, unique: true, uppercase: true, trim: true },
+
+    // Token criptográfico privado del dueño (192 bits) - distinto al QR público y revocable
+    ownerAccessToken: {
+        type: String,
+        unique: true,
+        sparse: true,
+        default: () => crypto.randomBytes(24).toString('hex')
+    },
+    ownerLookupFails: { type: Number, default: 0 },
+    ownerLookupLockedUntil: { type: Date, default: null },
 
     // Datos de la mascota
     nombre: { type: String, required: true, trim: true, maxlength: 60 },

@@ -22,15 +22,15 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const MAX_CHAT_CHARS = 400;
 const MAX_TENANT_AI_PER_MIN = 25;
 const MAX_SESSIONS_PER_IP_DAY = 2;
-const MAX_WAPP_MSG_AGE_SEC = 180; // Ignora webhooks con >3 min de retraso
+const MAX_WAPP_MSG_AGE_SEC = 180;
 
 // ====================================================
 // ESCUDOS EN MEMORIA ACOTADOS (CERO FUGA DE RAM)
 // ====================================================
-const processedWappIds = new Map();     // messageId -> timestamp
-const wappSenderCounters = new Map();   // phone -> { minStart, minCount, dayKey, dayCount }
-const ipDailySessions = new Map();      // `${dayKey}:${ipHash}` -> Set(sessionIds)
-const tenantBurstMap = new Map();       // tenantId -> { minStart, count }
+const processedWappIds = new Map();
+const wappSenderCounters = new Map();
+const ipDailySessions = new Map();
+const tenantBurstMap = new Map();
 
 let globalCircuitState = {
     dayKey: '',
@@ -48,9 +48,7 @@ function hashIp(ip = '') {
 }
 
 function limpiarMapaSiExcede(map, maxEntries = 4000) {
-    if (map.size > maxEntries) {
-        map.clear();
-    }
+    if (map.size > maxEntries) map.clear();
 }
 
 function registrarYVerificarCircuitoGlobal() {
@@ -98,9 +96,7 @@ function verificarLimiteRemitenteWhatsApp(fromPhone) {
         rec.dayKey = hoy;
         rec.dayCount = 0;
     }
-    if (rec.minCount >= 8 || rec.dayCount >= 30) {
-        return false;
-    }
+    if (rec.minCount >= 8 || rec.dayCount >= 30) return false;
     rec.minCount++;
     rec.dayCount++;
     return true;
@@ -111,9 +107,7 @@ function esMensajeMetaDuplicado(messageId) {
     limpiarMapaSiExcede(processedWappIds, 5000);
     const ahora = Date.now();
     const visto = processedWappIds.get(messageId);
-    if (visto && ahora - visto < 10 * 60 * 1000) {
-        return true;
-    }
+    if (visto && ahora - visto < 10 * 60 * 1000) return true;
     processedWappIds.set(messageId, ahora);
     return false;
 }
@@ -131,7 +125,6 @@ function resolverIdentidadWebSegura(req, rawSessionId) {
         ipDailySessions.set(key, set);
     }
 
-    // Si un bot intenta rotar sessionId para quemar los 400 chats, lo amarramos al primero de su IP
     if (!set.has(cleanSid)) {
         if (set.size >= MAX_SESSIONS_PER_IP_DAY) {
             const firstSid = set.values().next().value;
@@ -168,14 +161,12 @@ router.get('/webhook', (req, res) => {
 });
 
 // ====================================================
-// 2. RECEPCIÓN DE MENSAJES DESDE META (FIRMADA + ANTI-FLOOD + DEDUP)
+// 2. RECEPCIÓN DE MENSAJES DESDE META
 // ====================================================
 router.post('/webhook', verifyMetaSignature, async (req, res) => {
     try {
         const body = req.body;
-        if (body.object !== 'whatsapp_business_account') {
-            return res.sendStatus(404);
-        }
+        if (body.object !== 'whatsapp_business_account') return res.sendStatus(404);
 
         res.sendStatus(200);
 
@@ -191,18 +182,9 @@ router.post('/webhook', verifyMetaSignature, async (req, res) => {
                 const phoneNumberId = value.metadata?.phone_number_id;
                 const msgTs = parseInt(message.timestamp || '0', 10);
 
-                // Filtro 1: Deduplicación de reintentos de Meta
                 if (esMensajeMetaDuplicado(messageId)) continue;
-
-                // Filtro 2: Ignorar mensajes viejos (>3 min) tras caídas de red
-                if (msgTs > 0 && Math.abs(Math.floor(Date.now() / 1000) - msgTs) > MAX_WAPP_MSG_AGE_SEC) {
-                    continue;
-                }
-
-                // Filtro 3: Rate limit por remitente (anti-flood WhatsApp API)
-                if (!from || !msgBody || !phoneNumberId || !verificarLimiteRemitenteWhatsApp(from)) {
-                    continue;
-                }
+                if (msgTs > 0 && Math.abs(Math.floor(Date.now() / 1000) - msgTs) > MAX_WAPP_MSG_AGE_SEC) continue;
+                if (!from || !msgBody || !phoneNumberId || !verificarLimiteRemitenteWhatsApp(from)) continue;
 
                 const tenant = await Tenant.findOne({
                     $or: [
@@ -263,7 +245,7 @@ router.post('/simulate', requireAuth, resolveTenantScope, publicChatMinuteLimite
 });
 
 // ====================================================
-// 4. CHAT PÚBLICO DEL PORTAL (/c/:slug) - BLINDADO ANTI-BOTS
+// 4. CHAT PÚBLICO DEL PORTAL (/c/:slug)
 // ====================================================
 router.post('/public-chat/:slug', publicChatMinuteLimiter, publicChatDailyLimiter, async (req, res) => {
     try {
@@ -302,7 +284,7 @@ router.post('/public-chat/:slug', publicChatMinuteLimiter, publicChatDailyLimite
 });
 
 // ====================================================
-// 5. NÚCLEO COGNITIVO CON CIRCUITO GLOBAL + CUPO + FUNCTION CALLING
+// 5. NÚCLEO COGNITIVO CON FUNCTION CALLING CORREGIDO
 // ====================================================
 async function procesarMensajeAgente({ req, tenant, fromPhone, text, esSimulador = false }) {
     const waFallback = tenant.telefonoWhatsAppPublico
@@ -317,7 +299,6 @@ async function procesarMensajeAgente({ req, tenant, fromPhone, text, esSimulador
         };
     }
 
-    // Freno 1: Kill Switch manual en Render
     if (process.env.AI_GLOBAL_ENABLED === 'false') {
         return {
             tenantName: tenant.nombreNegocio,
@@ -327,7 +308,6 @@ async function procesarMensajeAgente({ req, tenant, fromPhone, text, esSimulador
         };
     }
 
-    // Freno 2: Ráfaga por tienda (evita ataques distribuidos desde muchas IPs)
     if (!esSimulador && !verificarRafagaPorTienda(tenant.tenantId)) {
         return {
             tenantName: tenant.nombreNegocio,
@@ -337,7 +317,6 @@ async function procesarMensajeAgente({ req, tenant, fromPhone, text, esSimulador
         };
     }
 
-    // Freno 3: Circuito global diario (protege tu tarjeta en Google Cloud)
     const circuito = registrarYVerificarCircuitoGlobal();
     if (!circuito.permitido) {
         if (circuito.primeraVez) {
@@ -352,7 +331,6 @@ async function procesarMensajeAgente({ req, tenant, fromPhone, text, esSimulador
         };
     }
 
-    // Reinicio mensual automático del contador por tienda
     const ahora = new Date();
     const ultimoReinicio = tenant.iaControl?.ultimoReinicio ? new Date(tenant.iaControl.ultimoReinicio) : ahora;
     if (ultimoReinicio.getMonth() !== ahora.getMonth() || ultimoReinicio.getFullYear() !== ahora.getFullYear()) {
@@ -398,7 +376,7 @@ async function procesarMensajeAgente({ req, tenant, fromPhone, text, esSimulador
     let exito = false;
     const modelosOrdenados = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 
-    const contentsForGemini = contacto.history.map(h => ({
+    const baseContents = contacto.history.map(h => ({
         role: h.role === 'user' ? 'user' : 'model',
         parts: [{ text: h.content }]
     }));
@@ -409,32 +387,46 @@ async function procesarMensajeAgente({ req, tenant, fromPhone, text, esSimulador
                 model: nombreModelo,
                 systemInstruction,
                 tools: [{ functionDeclarations: calendarToolsDefinition }],
-                generationConfig: { maxOutputTokens: 350 }
+                generationConfig: { maxOutputTokens: 380 }
             });
 
-            const result = await model.generateContent({ contents: contentsForGemini });
-            const response = await result.response;
-            const calls = typeof response.functionCalls === 'function' ? response.functionCalls() : null;
+            // Copia limpia por cada intento de modelo
+            const contents = baseContents.map(c => ({ role: c.role, parts: [...c.parts] }));
 
-            if (calls && calls.length > 0) {
-                const call = calls[0];
-                const toolResult = await ejecutarHerramientaCalendario(call.name, call.args, tenant.tenantId, fromPhone);
+            for (let paso = 0; paso < 3; paso++) {
+                const result = await model.generateContent({ contents });
+                const response = await result.response;
+                const calls = typeof response.functionCalls === 'function' ? response.functionCalls() : null;
 
-                contentsForGemini.push({ role: 'model', parts: [{ functionCall: { name: call.name, args: call.args } }] });
-                contentsForGemini.push({ role: 'function', parts: [{ functionResponse: { name: call.name, response: toolResult } }] });
+                if (calls && calls.length > 0) {
+                    const modelParts = response.candidates?.[0]?.content?.parts
+                        || calls.map(c => ({ functionCall: { name: c.name, args: c.args } }));
+                    contents.push({ role: 'model', parts: modelParts });
 
-                const finalResult = await model.generateContent({ contents: contentsForGemini });
-                const finalResponse = await finalResult.response;
-                if (finalResponse && finalResponse.text()) {
-                    respuestaIA = finalResponse.text();
-                    exito = true;
-                    break;
+                    const functionResponses = [];
+                    for (const call of calls) {
+                        const toolResult = await ejecutarHerramientaCalendario(call.name, call.args, tenant.tenantId, fromPhone);
+                        functionResponses.push({
+                            functionResponse: {
+                                name: call.name,
+                                response: toolResult && typeof toolResult === 'object' ? toolResult : { resultado: toolResult }
+                            }
+                        });
+                    }
+                    // Gemini API requiere role: 'user' para functionResponse
+                    contents.push({ role: 'user', parts: functionResponses });
+                    continue;
                 }
-            } else if (response && response.text()) {
-                respuestaIA = response.text();
-                exito = true;
+
+                const textoFinal = response && typeof response.text === 'function' ? response.text() : '';
+                if (textoFinal && textoFinal.trim()) {
+                    respuestaIA = textoFinal.trim();
+                    exito = true;
+                }
                 break;
             }
+
+            if (exito) break;
         } catch (geminiError) {
             console.warn(`⚠️ Intento fallido con ${nombreModelo}:`, geminiError.message);
         }
@@ -472,8 +464,8 @@ async function enviarMensajeWhatsApp(tenant, phoneNumberId, to, text) {
     let token = '';
     if (tenant?.whatsappApi?.usaApiPropia && tenant.whatsappApi.tokenCifrado) {
         token = decryptText(tenant.whatsappApi.tokenCifrado);
-    } else if (process.env.WHATSAPP_TOKEN) {
-        token = process.env.WHATSAPP_TOKEN;
+    } else if (process.env.WHATSAPP_TOKEN || process.env.WHATSAPP_API_TOKEN) {
+        token = process.env.WHATSAPP_TOKEN || process.env.WHATSAPP_API_TOKEN;
     }
 
     if (!token) return;

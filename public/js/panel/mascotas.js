@@ -1,11 +1,13 @@
 /**
- * Módulo de Mascotas, Dueños, Placas QR, Vacunas, Recetas IA y Firma Táctil
+ * Módulo de Mascotas, Dueños, Placas QR, Carnet Privado, Vacunas, Recetas IA y Firma Táctil
  */
 let petFotoBase64 = '';
 let fichaPetActual = null;
-let qrActualCache = { qrDataUrl: '', urlPublica: '', qrCode: '' };
+let qrActualCache = { qrDataUrl: '', urlPublica: '', urlCarnetPrivado: '', qrCode: '' };
 let firmaDibujando = false;
 let firmaTieneTrazos = false;
+let confirmarRotacionTimer = null;
+let confirmarRotacionActivo = false;
 
 async function cargarMascotas() {
     try {
@@ -50,7 +52,7 @@ function renderizarMascotas() {
                     <i class="fa-solid fa-paw"></i>
                 </div>
                 <p class="text-sm font-bold text-slate-800">Aún no hay mascotas con ese criterio</p>
-                <p class="text-xs text-slate-400">Registra la primera mascota para generar su Placa QR inteligente y su historial clínico.</p>
+                <p class="text-xs text-slate-400">Registra la primera mascota para generar su Placa QR inteligente y su Carnet Digital.</p>
                 <button onclick="abrirModalNuevaMascota()" class="btn-brand px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">
                     <i class="fa-solid fa-plus mr-1"></i> Nueva Mascota + QR
                 </button>
@@ -206,7 +208,7 @@ function editarMascotaActual() {
 }
 
 // ==========================================================
-// FICHA 360° (QR + MODO PERDIDO + VACUNAS + CONSULTAS IA)
+// FICHA 360° (QR + CARNET PRIVADO + MODO PERDIDO + VACUNAS + CONSULTAS)
 // ==========================================================
 function actualizarPetEnMemoria(petActualizado) {
     const lista = window.PanelState.pets || [];
@@ -223,8 +225,8 @@ async function abrirFichaMascota(petId, tabInicial = 'qr') {
     const pet = (window.PanelState.pets || []).find(x => x._id === petId);
     if (!pet) return;
     fichaPetActual = pet;
+    resetBotonRotar();
 
-    // Permisos clínicos según rol
     const rol = window.PanelState.currentUser?.rol || '';
     const puedeClinica = ['superadmin', 'admin_tienda', 'veterinario'].includes(rol);
     document.getElementById('wrap-form-vacuna')?.classList.toggle('hidden', !puedeClinica);
@@ -235,7 +237,6 @@ async function abrirFichaMascota(petId, tabInicial = 'qr') {
     pintarVacunas(pet);
     pintarConsultas(pet);
 
-    // Prellenar nombre de firmante y peso en consulta
     document.getElementById('con-firmante').value = pet.dueno?.nombre || '';
     document.getElementById('con-peso').value = pet.pesoKg ?? '';
     document.getElementById('vac-fecha').value = new Date().toISOString().slice(0, 10);
@@ -248,6 +249,7 @@ async function abrirFichaMascota(petId, tabInicial = 'qr') {
 }
 
 function cerrarFichaMascota() {
+    resetBotonRotar();
     document.getElementById('modal-ficha-mascota').classList.add('hidden');
 }
 
@@ -277,6 +279,7 @@ function pintarEncabezadoFicha(p) {
 async function cargarImagenQR(petId) {
     const box = document.getElementById('qr-img-box');
     const urlEl = document.getElementById('qr-public-url');
+    const btnCarnet = document.getElementById('btn-abrir-carnet');
     box.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-slate-400 text-xl"></i>';
     try {
         const res = await fetch(apiUrl(`/api/pets/${petId}/qr-image`), { credentials: 'include' });
@@ -286,9 +289,69 @@ async function cargarImagenQR(petId) {
             box.innerHTML = `<img src="${json.qrDataUrl}" alt="Código QR ${escapeHtml(json.qrCode)}" class="w-full h-full object-contain">`;
             urlEl.href = json.urlPublica;
             urlEl.textContent = json.urlPublica;
+            if (btnCarnet && json.urlCarnetPrivado) {
+                btnCarnet.href = json.urlCarnetPrivado;
+            }
         }
     } catch (_) {
         box.innerHTML = '<span class="text-xs text-red-500">Error generando QR</span>';
+    }
+}
+
+function copiarLinkCarnet() {
+    if (!qrActualCache.urlCarnetPrivado) return;
+    navigator.clipboard.writeText(qrActualCache.urlCarnetPrivado)
+        .then(() => toast('🔒 Enlace privado del Carnet copiado'))
+        .catch(() => toast(qrActualCache.urlCarnetPrivado));
+}
+
+function enviarCarnetWhatsApp() {
+    if (!fichaPetActual || !qrActualCache.urlCarnetPrivado) return;
+    const tel = String(fichaPetActual.dueno?.telefono || '').replace(/\D/g, '');
+    if (!tel) {
+        toast('Esta ficha no tiene número de WhatsApp registrado', 'error');
+        return;
+    }
+    const clinica = window.PanelState.currentTenant?.nombreNegocio || 'tu veterinaria';
+    const msg = `¡Hola ${fichaPetActual.dueno?.nombre || ''}! 🐾\n\nAquí tienes el *Carnet Digital Privado de ${fichaPetActual.nombre}* en *${clinica}* (vacunas, recetas, citas, estado de Pet Spa y botón de emergencia):\n\n🔒 ${qrActualCache.urlCarnetPrivado}\n\n_(Guarda este enlace en tu celular y no lo compartas con desconocidos. Código de placa: ${fichaPetActual.qrCode})_`;
+    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+}
+
+function resetBotonRotar() {
+    confirmarRotacionActivo = false;
+    if (confirmarRotacionTimer) clearTimeout(confirmarRotacionTimer);
+    const btn = document.getElementById('btn-rotar-carnet');
+    if (btn) {
+        btn.innerHTML = '<i class="fa-solid fa-rotate mr-1"></i> Revocar enlace';
+        btn.className = 'ml-auto bg-white border border-amber-300 text-amber-700 hover:bg-amber-50 font-bold px-3 py-2 rounded-xl cursor-pointer text-[11px]';
+    }
+}
+
+async function rotarEnlaceCarnet() {
+    if (!fichaPetActual) return;
+    const btn = document.getElementById('btn-rotar-carnet');
+
+    if (!confirmarRotacionActivo) {
+        confirmarRotacionActivo = true;
+        btn.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1"></i> ¿Confirmar revocación?';
+        btn.className = 'ml-auto bg-red-600 text-white font-bold px-3 py-2 rounded-xl cursor-pointer text-[11px]';
+        confirmarRotacionTimer = setTimeout(resetBotonRotar, 4500);
+        return;
+    }
+
+    resetBotonRotar();
+    const res = await fetch(apiUrl(`/api/pets/${fichaPetActual._id}/rotate-owner-link`), {
+        method: 'POST',
+        credentials: 'include'
+    });
+    const json = await res.json();
+    if (res.ok && json.success) {
+        qrActualCache.urlCarnetPrivado = json.urlCarnetPrivado;
+        const btnCarnet = document.getElementById('btn-abrir-carnet');
+        if (btnCarnet) btnCarnet.href = json.urlCarnetPrivado;
+        toast('🔒 Enlace anterior anulado. Ya puedes enviar el nuevo al dueño.');
+    } else {
+        toast(json.message || 'No se pudo revocar el enlace', 'error');
     }
 }
 
