@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iniciar Sesión · MascotasIADev</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 flex">
+
+    <!-- Panel izquierdo de marca (Visible en escritorio) -->
+    <div class="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 p-12 flex-col justify-between border-r border-slate-800/80">
+        <div class="absolute -top-24 -left-24 w-96 h-96 bg-indigo-600/20 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="relative z-10 flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-blue-500 flex items-center justify-center text-white text-xl shadow-lg shadow-indigo-600/30">
+                <i class="fa-solid fa-paw"></i>
+            </div>
+            <div>
+                <span class="text-lg font-extrabold tracking-tight text-white">MascotasIADev</span>
+                <p class="text-xs text-indigo-300 font-medium">Suite Inteligente · Ecuador & Colombia</p>
+            </div>
+        </div>
+
+        <div class="relative z-10 max-w-lg space-y-6">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs font-semibold">
+                <i class="fa-solid fa-shield-halved"></i> Plataforma Multi-Tenant Blindada
+            </span>
+            <h1 class="text-4xl font-extrabold leading-tight text-white">
+                Todo tu negocio veterinario, spa y pet shop en un solo lugar.
+            </h1>
+            <p class="text-slate-300 text-sm leading-relaxed">
+                Recepcionista IA 24/7 con agenda sin cruces, marca blanca personalizada, historial clínico, control de inventario y alertas inteligentes con cero costos ocultos.
+            </p>
+
+            <div class="grid grid-cols-2 gap-4 pt-2">
+                <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+                    <i class="fa-solid fa-wand-magic-sparkles text-indigo-400 mb-2"></i>
+                    <p class="text-xs font-bold text-white">Marca Blanca Propia</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Tu logo, tus colores, tu enlace público y tu estilo.</p>
+                </div>
+                <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+                    <i class="fa-solid fa-lock text-emerald-400 mb-2"></i>
+                    <p class="text-xs font-bold text-white">Seguridad por Roles</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Datos aislados por tienda y sesiones encriptadas.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="relative z-10 flex items-center justify-between text-xs text-slate-500">
+            <span>© 2026 MascotasIADev</span>
+            <a href="/privacidad" class="hover:text-slate-300 transition">Privacidad y Seguridad</a>
+        </div>
+    </div>
+
+    <!-- Panel derecho de acceso -->
+    <div class="flex-1 flex items-center justify-center p-6 sm:p-10 bg-slate-950">
+        <div class="w-full max-w-md">
+            <div class="lg:hidden flex items-center gap-3 mb-8 justify-center">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white text-lg shadow-lg">
+                    <i class="fa-solid fa-paw"></i>
+                </div>
+                <span class="text-xl font-extrabold text-white">MascotasIADev</span>
+            </div>
+
+            <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-8 shadow-2xl">
+                <div class="mb-7">
+                    <h2 class="text-2xl font-extrabold text-white">Bienvenido de vuelta</h2>
+                    <p class="text-sm text-slate-400 mt-1">Ingresa con tus credenciales para acceder a tu panel.</p>
+                </div>
+
+                <!-- Alerta de error -->
+                <div id="box-error" class="hidden mb-5 bg-red-500/10 border border-red-500/30 text-red-300 text-xs rounded-xl px-4 py-3 flex items-start gap-2.5">
+                    <i class="fa-solid fa-circle-exclamation mt-0.5 text-red-400"></i>
+                    <span id="msg-error"></span>
+                </div>
+
+                <form id="form-login" class="space-y-5">
+                    <div>
+                        <label for="email" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">Correo electrónico</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-envelope absolute left-3.5 top-3.5 text-slate-500 text-sm"></i>
+                            <input id="email" type="email" required autocomplete="email" placeholder="nombre@tuveterinaria.com"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl pl-10 pr-4 py-3 text-sm text-white outline-none transition">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="password" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">Contraseña</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-key absolute left-3.5 top-3.5 text-slate-500 text-sm"></i>
+                            <input id="password" type="password" required autocomplete="current-password" placeholder="••••••••"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl pl-10 pr-11 py-3 text-sm text-white outline-none transition">
+                            <button type="button" id="btn-toggle-pass" class="absolute right-3.5 top-3 text-slate-500 hover:text-slate-300 transition" aria-label="Mostrar contraseña">
+                                <i class="fa-solid fa-eye text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button id="btn-submit" type="submit"
+                        class="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2 cursor-pointer">
+                        <span id="btn-text">Ingresar de forma segura</span>
+                        <i id="btn-icon" class="fa-solid fa-arrow-right text-sm"></i>
+                    </button>
+                </form>
+
+                <div class="mt-6 pt-5 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-500">
+                    <span class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-shield-check text-emerald-500"></i> Cookie HttpOnly cifrada
+                    </span>
+                    <a href="/c/clinica-spa-huellitas" target="_blank" class="text-indigo-400 hover:text-indigo-300 font-semibold transition">
+                        Ver portal demo ↗
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('form-login');
+        const boxError = document.getElementById('box-error');
+        const msgError = document.getElementById('msg-error');
+        const btnSubmit = document.getElementById('btn-submit');
+        const btnText = document.getElementById('btn-text');
+        const btnIcon = document.getElementById('btn-icon');
+        const passInput = document.getElementById('password');
+        const toggleBtn = document.getElementById('btn-toggle-pass');
+
+        toggleBtn.addEventListener('click', () => {
+            const visible = passInput.type === 'text';
+            passInput.type = visible ? 'password' : 'text';
+            toggleBtn.innerHTML = visible
+                ? '<i class="fa-solid fa-eye text-sm"></i>'
+                : '<i class="fa-solid fa-eye-slash text-sm"></i>';
+        });
+
+        function mostrarError(texto) {
+            msgError.textContent = texto;
+            boxError.classList.remove('hidden');
+        }
+
+        function redirigirPorRol(user) {
+            if (user.rol === 'superadmin') {
+                window.location.href = '/superadmin';
+            } else {
+                window.location.href = '/panel';
+            }
+        }
+
+        // Si ya tiene sesión activa, entra directo sin volver a pedir clave
+        (async () => {
+            try {
+                const res = await fetch('/api/auth/me', { credentials: 'include' });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.success && data.user) redirigirPorRol(data.user);
+                }
+            } catch (_) {}
+        })();
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            boxError.classList.add('hidden');
+            btnSubmit.disabled = true;
+            btnText.textContent = 'Verificando acceso...';
+            btnIcon.className = 'fa-solid fa-circle-notch fa-spin text-sm';
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        email: document.getElementById('email').value.trim(),
+                        password: passInput.value
+                    })
+                });
+
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    mostrarError(data.message || 'No se pudo iniciar sesión.');
+                    return;
+                }
+
+                redirigirPorRol(data.user);
+            } catch (err) {
+                mostrarError('Error de conexión con el servidor. Verifica que Node.js esté corriendo.');
+            } finally {
+                btnSubmit.disabled = false;
+                btnText.textContent = 'Ingresar de forma segura';
+                btnIcon.className = 'fa-solid fa-arrow-right text-sm';
+            }
+        });
+    </script>
+</body>
+</html>

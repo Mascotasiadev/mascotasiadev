@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal de Atención · MascotasIADev</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:wght@700;900&family=Nunito:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --brand-primary: #2563eb;
+            --brand-secondary: #0f172a;
+            --font-body: 'Plus Jakarta Sans', sans-serif;
+            --font-heading: 'Plus Jakarta Sans', sans-serif;
+        }
+        body { font-family: var(--font-body); }
+        h1, h2, h3, .font-heading { font-family: var(--font-heading); }
+        .btn-brand { background-color: var(--brand-primary); color: #ffffff; }
+        .btn-brand:hover { filter: brightness(0.92); }
+        .text-brand { color: var(--brand-primary); }
+        .border-brand { border-color: var(--brand-primary); }
+        .ring-brand:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 22%, transparent); border-color: var(--brand-primary); }
+        .bg-brand-soft { background-color: color-mix(in srgb, var(--brand-primary) 11%, transparent); }
+    </style>
+</head>
+<body id="page-body" class="min-h-screen bg-slate-50 text-slate-800 transition-colors">
+
+    <!-- Pantalla de carga -->
+    <div id="estado-carga" class="min-h-screen flex flex-col items-center justify-center p-6 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-blue-600/10 text-blue-600 flex items-center justify-center text-2xl mb-3">
+            <i class="fa-solid fa-paw fa-bounce"></i>
+        </div>
+        <p class="text-sm font-semibold text-slate-500">Cargando portal de atención...</p>
+    </div>
+
+    <!-- Pantalla de error / tienda no encontrada -->
+    <div id="estado-error" class="hidden min-h-screen flex flex-col items-center justify-center p-6 text-center">
+        <div class="w-16 h-16 rounded-3xl bg-red-100 text-red-600 flex items-center justify-center text-2xl mb-4">
+            <i class="fa-solid fa-store-slash"></i>
+        </div>
+        <h1 class="text-xl font-bold text-slate-800">Tienda no encontrada</h1>
+        <p class="text-sm text-slate-500 mt-1 max-w-sm">Verifica que el enlace sea correcto o solicita el código QR actualizado a tu veterinaria o spa.</p>
+    </div>
+
+    <!-- Contenido principal (inyectado según distribución elegida por el dueño) -->
+    <div id="app-portal" class="hidden min-h-screen flex flex-col">
+        <!-- Header Marca Blanca -->
+        <header id="portal-header" class="sticky top-0 z-30 backdrop-blur-md border-b">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <div id="brand-logo-box" class="w-11 h-11 rounded-2xl btn-brand flex items-center justify-center text-lg shadow-sm overflow-hidden shrink-0">
+                        <i class="fa-solid fa-paw"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 id="brand-name" class="font-extrabold text-base sm:text-lg leading-tight truncate"></h1>
+                        <p id="brand-slogan" class="text-xs opacity-75 truncate"></p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <span id="badge-horario" class="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border opacity-85">
+                        <i class="fa-regular fa-clock text-brand"></i>
+                        <span id="txt-horario"></span>
+                    </span>
+                    <a id="btn-wapp-header" href="#" target="_blank" rel="noopener noreferrer"
+                        class="hidden items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm transition">
+                        <i class="fa-brands fa-whatsapp text-sm"></i>
+                        <span class="hidden sm:inline">WhatsApp</span>
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- Contenedor adaptable a las 3 distribuciones -->
+        <main id="portal-layout" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6"></main>
+
+        <!-- Pie discreto -->
+        <footer class="py-5 text-center text-[11px] opacity-60 border-t mt-8">
+            <span id="footer-info"></span> · Impulsado por MascotasIADev
+        </footer>
+    </div>
+
+    <script>
+        let tienda = null;
+        let filtroModulo = 'todos';
+        let busquedaCatalogo = '';
+        const slug = extraerSlug();
+        const sessionKey = `mascotia_sid_${slug}`;
+        let sessionId = localStorage.getItem(sessionKey);
+        if (!sessionId) {
+            sessionId = 's_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+            localStorage.setItem(sessionKey, sessionId);
+        }
+
+        function extraerSlug() {
+            const match = window.location.pathname.match(/\/c\/([^/?#]+)/i);
+            if (match) return decodeURIComponent(match[1]).toLowerCase();
+            const q = new URLSearchParams(window.location.search).get('slug');
+            return (q || '').toLowerCase();
+        }
+
+        function escapeHtml(str = '') {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatearPrecio(base, gravado) {
+            const esCO = tienda.pais === 'CO';
+            const iva = esCO ? 19 : 15;
+            const total = gravado ? base * (1 + iva / 100) : base;
+            return esCO
+                ? '$ ' + Math.round(total).toLocaleString('es-CO') + ' COP'
+                : '$' + Number(total).toFixed(2) + ' USD';
+        }
+
+        function construirEnlaceWhatsApp(mensaje) {
+            const num = String(tienda?.telefonoWhatsAppPublico || '').replace(/\D/g, '');
+            if (!num) return '';
+            return `https://wa.me/${num}?text=${encodeURIComponent(mensaje)}`;
+        }
+
+        function aplicarBranding(b = {}) {
+            const root = document.documentElement;
+            root.style.setProperty('--brand-primary', b.colorPrimario || '#2563eb');
+            root.style.setProperty('--brand-secondary', b.colorSecundario || '#0f172a');
+
+            // Tipografías
+            const mapaFuentes = {
+                moderna: { body: "'Plus Jakarta Sans', sans-serif", head: "'Plus Jakarta Sans', sans-serif" },
+                amigable: { body: "'Nunito', sans-serif", head: "'Nunito', sans-serif" },
+                clasica: { body: "'Inter', sans-serif", head: "'Merriweather', serif" }
+            };
+            const f = mapaFuentes[b.fuente] || mapaFuentes.moderna;
+            root.style.setProperty('--font-body', f.body);
+            root.style.setProperty('--font-heading', f.head);
+
+            // Temas de fondo con contraste garantizado
+            const body = document.getElementById('page-body');
+            const header = document.getElementById('portal-header');
+            const tema = b.temaFondo || 'claro';
+
+            if (tema === 'oscuro') {
+                body.className = 'min-h-screen bg-slate-950 text-slate-100 transition-colors';
+                header.className = 'sticky top-0 z-30 backdrop-blur-md bg-slate-900/90 border-b border-slate-800';
+            } else if (tema === 'calido') {
+                body.className = 'min-h-screen bg-[#faf6f0] text-stone-800 transition-colors';
+                header.className = 'sticky top-0 z-30 backdrop-blur-md bg-[#fffdf9]/90 border-b border-stone-200';
+            } else {
+                body.className = 'min-h-screen bg-slate-50 text-slate-800 transition-colors';
+                header.className = 'sticky top-0 z-30 backdrop-blur-md bg-white/90 border-b border-slate-200';
+            }
+
+            // Logo y textos
+            document.title = `${tienda.nombreNegocio} · Citas y Atención`;
+            document.getElementById('brand-name').textContent = tienda.nombreNegocio;
+            document.getElementById('brand-slogan').textContent = b.eslogan || tienda.ciudad || '';
+
+            const logoBox = document.getElementById('brand-logo-box');
+            if (b.logoUrl) {
+                logoBox.innerHTML = `<img src="${escapeHtml(b.logoUrl)}" alt="Logo" class="w-full h-full object-cover bg-white">`;
+            }
+
+            const apertura = tienda.horario?.apertura ?? 9;
+            const cierre = tienda.horario?.cierre ?? 18;
+            document.getElementById('txt-horario').textContent = `${apertura}:00 - ${cierre}:00`;
+            document.getElementById('badge-horario').classList.remove('hidden');
+
+            const wappLink = construirEnlaceWhatsApp(`Hola ${tienda.nombreNegocio}, vengo desde su portal web y necesito información para mi mascota 🐾`);
+            if (wappLink) {
+                const btn = document.getElementById('btn-wapp-header');
+                btn.href = wappLink;
+                btn.classList.remove('hidden');
+                btn.classList.add('inline-flex');
+            }
+
+            document.getElementById('footer-info').textContent = `${tienda.nombreNegocio}${tienda.ciudad ? ' · ' + tienda.ciudad : ''}`;
+        }
+
+        function claseTarjeta() {
+            const tema = tienda?.branding?.temaFondo || 'claro';
+            if (tema === 'oscuro') return 'bg-slate-900 border border-slate-800 text-slate-100';
+            if (tema === 'calido') return 'bg-[#fffdf9] border border-stone-200/90 text-stone-800';
+            return 'bg-white border border-slate-200/90 text-slate-800';
+        }
+
+        function claseSuperficieSuave() {
+            const tema = tienda?.branding?.temaFondo || 'claro';
+            if (tema === 'oscuro') return 'bg-slate-950/70 border-slate-800 text-slate-200';
+            if (tema === 'calido') return 'bg-[#f5efe6] border-stone-200 text-stone-700';
+            return 'bg-slate-50 border-slate-200 text-slate-700';
+        }
+
+        function htmlCajaChat(altura = 'h-[540px]') {
+            const bienvenida = escapeHtml(tienda.branding?.mensajeBienvenida || '¡Hola! 🐾 ¿En qué podemos ayudarte hoy con tu mascota?');
+            const wappDirecto = construirEnlaceWhatsApp(`Hola ${tienda.nombreNegocio}, quisiera agendar una cita para mi mascota 🐾`);
+
+            return `
+                <section class="${claseTarjeta()} rounded-3xl shadow-lg overflow-hidden flex flex-col ${altura}">
+                    <div class="px-5 py-4 btn-brand flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
+                                <i class="fa-solid fa-robot"></i>
+                            </div>
+                            <div>
+                                <p class="font-bold text-sm leading-tight">Asistente Virtual 24/7</p>
+                                <p class="text-[11px] text-white/85 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full ${tienda.iaDisponible ? 'bg-emerald-300 animate-pulse' : 'bg-amber-300'}"></span>
+                                    ${tienda.iaDisponible ? 'Cotiza y agenda al instante' : 'Atención directa por WhatsApp'}
+                                </p>
+                            </div>
+                        </div>
+                        ${wappDirecto ? `<a href="${wappDirecto}" target="_blank" rel="noopener noreferrer" class="bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition"><i class="fa-brands fa-whatsapp"></i> Directo</a>` : ''}
+                    </div>
+
+                    <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3 ${claseSuperficieSuave()}">
+                        <div class="${claseTarjeta()} p-3.5 rounded-2xl rounded-tl-sm max-w-[88%] text-sm shadow-sm">
+                            ${bienvenida}
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 pt-1">
+                            <button onclick="enviarSugerencia('¿Qué horarios disponibles tienen mañana?')" class="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-brand-soft text-brand hover:opacity-80 transition cursor-pointer">📅 Ver horarios</button>
+                            <button onclick="enviarSugerencia('¿Cuánto cuesta un baño para mi mascota?')" class="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-brand-soft text-brand hover:opacity-80 transition cursor-pointer">✂️ Precios de baño</button>
+                            <button onclick="enviarSugerencia('Necesito una consulta veterinaria')" class="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-brand-soft text-brand hover:opacity-80 transition cursor-pointer">🏥 Agendar consulta</button>
+                        </div>
+                    </div>
+
+                    <div id="chat-footer" class="p-3.5 border-t ${tienda.branding?.temaFondo === 'oscuro' ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'}">
+                        ${tienda.iaDisponible ? `
+                            <form id="form-chat" onsubmit="enviarMensajePublico(event)" class="flex gap-2">
+                                <input id="chat-input" type="text" maxlength="400" autocomplete="off"
+                                    placeholder="Pregunta precios o pide tu cita..."
+                                    class="flex-1 rounded-xl border px-3.5 py-2.5 text-sm outline-none ring-brand ${tienda.branding?.temaFondo === 'oscuro' ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-800'}">
+                                <button id="chat-send-btn" type="submit" class="btn-brand px-4 py-2.5 rounded-xl font-bold text-sm shadow-sm transition cursor-pointer shrink-0">
+                                    <i class="fa-solid fa-paper-plane"></i>
+                                </button>
+                            </form>
+                            <div class="flex justify-between items-center mt-1.5 px-1 text-[10px] opacity-60">
+                                <span>Respuestas automáticas · Sin esperas</span>
+                                <span id="char-count">0 / 400</span>
+                            </div>
+                        ` : `
+                            <div class="text-center py-2 space-y-2">
+                                <p class="text-xs opacity-80">Escríbenos directamente a nuestro WhatsApp para confirmar tu turno.</p>
+                                ${wappDirecto ? `<a href="${wappDirecto}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm transition"><i class="fa-brands fa-whatsapp text-lg"></i> Hablar por WhatsApp ahora</a>` : ''}
+                            </div>
+                        `}
+                    </div>
+                </section>
+            `;
+        }
+
+        function htmlCatalogo(cols = 'grid-cols-1 sm:grid-cols-2') {
+            return `
+                <section class="space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex flex-wrap gap-1.5" id="tabs-modulos">
+                            <button onclick="cambiarFiltroModulo('todos')" data-mod="todos" class="tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold btn-brand cursor-pointer">Todos</button>
+                            ${tienda.modulos?.vet ? `<button onclick="cambiarFiltroModulo('veterinaria')" data-mod="veterinaria" class="tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold bg-brand-soft text-brand cursor-pointer">🏥 Veterinaria</button>` : ''}
+                            ${tienda.modulos?.spa ? `<button onclick="cambiarFiltroModulo('spa')" data-mod="spa" class="tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold bg-brand-soft text-brand cursor-pointer">✂️ Pet Spa</button>` : ''}
+                            ${tienda.modulos?.shop ? `<button onclick="cambiarFiltroModulo('shop')" data-mod="shop" class="tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold bg-brand-soft text-brand cursor-pointer">🛍️ Pet Shop</button>` : ''}
+                        </div>
+                        <div class="relative sm:w-56">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs opacity-50"></i>
+                            <input type="text" oninput="filtrarTextoCatalogo(this.value)" placeholder="Buscar servicio..."
+                                class="w-full rounded-xl border pl-8 pr-3 py-1.5 text-xs outline-none ring-brand ${tienda.branding?.temaFondo === 'oscuro' ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-800'}">
+                        </div>
+                    </div>
+
+                    <div id="grid-catalogo" class="grid ${cols} gap-3.5"></div>
+                </section>
+            `;
+        }
+
+        function renderizarItemsCatalogo() {
+            const grid = document.getElementById('grid-catalogo');
+            if (!grid) return;
+
+            const items = (tienda.catalogo || []).filter(item => {
+                const okMod = filtroModulo === 'todos' || item.modulo === filtroModulo;
+                const okTxt = !busquedaCatalogo || `${item.nombre} ${item.descripcionCorta || ''}`.toLowerCase().includes(busquedaCatalogo);
+                return okMod && okTxt;
+            });
+
+            if (items.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full ${claseTarjeta()} rounded-2xl p-8 text-center">
+                        <i class="fa-solid fa-sparkles text-brand text-xl mb-2"></i>
+                        <p class="text-sm font-bold">Pregunta en nuestro chat por precios y disponibilidad</p>
+                        <p class="text-xs opacity-70 mt-1">Nuestro asistente te cotiza y agenda al instante.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const badgesModulo = {
+                veterinaria: '🏥 Clínica',
+                spa: '✂️ Pet Spa',
+                shop: '🛍️ Tienda',
+                guarderia: '🏡 Guardería'
+            };
+
+            grid.innerHTML = items.map(item => {
+                const pvp = formatearPrecio(item.precio, item.impuestoAplicable);
+                const nombreEsc = escapeHtml(item.nombre);
+                const wappItem = construirEnlaceWhatsApp(`Hola ${tienda.nombreNegocio}, me interesa: ${item.nombre} (${pvp})`);
+                return `
+                    <article class="${claseTarjeta()} rounded-2xl p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand-soft text-brand">
+                                    ${badgesModulo[item.modulo] || item.modulo}
+                                </span>
+                                ${item.requiereCita ? `<span class="text-[11px] opacity-65 font-mono"><i class="fa-regular fa-clock mr-1"></i>${item.duracionMinutos} min</span>` : '<span class="text-[11px] opacity-65">Venta directa</span>'}
+                            </div>
+                            <h3 class="font-bold text-sm leading-snug">${nombreEsc}</h3>
+                            ${item.descripcionCorta ? `<p class="text-xs opacity-75 mt-1 leading-relaxed">${escapeHtml(item.descripcionCorta)}</p>` : ''}
+                            ${item.requisitosPrevios ? `<p class="text-[11px] text-amber-600 dark:text-amber-400 mt-2 bg-amber-500/10 px-2.5 py-1.5 rounded-lg"><i class="fa-solid fa-circle-info mr-1"></i>${escapeHtml(item.requisitosPrevios)}</p>` : ''}
+                        </div>
+
+                        <div class="pt-3 border-t ${tienda.branding?.temaFondo === 'oscuro' ? 'border-slate-800' : 'border-slate-100'} flex items-center justify-between gap-2">
+                            <div>
+                                <p class="text-base font-extrabold text-brand">${pvp}</p>
+                                <p class="text-[10px] opacity-60">${item.impuestoAplicable ? 'IVA incluido' : 'Exento 0% IVA'}</p>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="consultarServicioEnChat('${nombreEsc.replace(/'/g, '')}')"
+                                    class="btn-brand px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">
+                                    ${item.requiereCita ? 'Agendar' : 'Consultar'}
+                                </button>
+                                ${wappItem ? `<a href="${wappItem}" target="_blank" rel="noopener noreferrer" title="Pedir por WhatsApp" class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 hover:bg-emerald-600 hover:text-white flex items-center justify-center transition"><i class="fa-brands fa-whatsapp"></i></a>` : ''}
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function montarDistribucion() {
+            const layout = document.getElementById('portal-layout');
+            const dist = tienda.branding?.distribucion || 'boutique_tarjetas';
+
+            if (dist === 'chat_directo') {
+                // Distribución 1: Concierge Conversacional Centrado
+                layout.innerHTML = `
+                    <div class="max-w-2xl mx-auto space-y-6">
+                        ${htmlCajaChat('h-[580px]')}
+                        <details class="${claseTarjeta()} rounded-2xl p-4">
+                            <summary class="font-bold text-sm cursor-pointer flex items-center justify-between">
+                                <span><i class="fa-solid fa-list-ul text-brand mr-2"></i>Ver lista de servicios y precios</span>
+                                <i class="fa-solid fa-chevron-down text-xs opacity-60"></i>
+                            </summary>
+                            <div class="mt-4">${htmlCatalogo('grid-cols-1 sm:grid-cols-2')}</div>
+                        </details>
+                    </div>
+                `;
+            } else if (dist === 'tienda_hibrida') {
+                // Distribución 3: Catálogo amplio a la izquierda + Chat fijo a la derecha
+                layout.innerHTML = `
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                        <div class="lg:col-span-7 space-y-5">
+                            ${tienda.direccion || tienda.bancos ? `
+                                <div class="${claseTarjeta()} rounded-2xl p-4 flex flex-wrap gap-4 text-xs">
+                                    ${tienda.direccion ? `<span><i class="fa-solid fa-location-dot text-brand mr-1.5"></i>${escapeHtml(tienda.direccion)}</span>` : ''}
+                                    ${tienda.bancos ? `<span><i class="fa-solid fa-building-columns text-brand mr-1.5"></i>${escapeHtml(tienda.bancos)}</span>` : ''}
+                                </div>
+                            ` : ''}
+                            ${htmlCatalogo('grid-cols-1 sm:grid-cols-2')}
+                        </div>
+                        <div class="lg:col-span-5 lg:sticky lg:top-24">
+                            ${htmlCajaChat('h-[560px]')}
+                        </div>
+                    </div>
+                `;
+            } else {
+                // Distribución 2 (Defecto): Boutique con Hero + Tarjetas visuales + Chat destacado
+                layout.innerHTML = `
+                    <div class="space-y-8">
+                        <div class="rounded-3xl p-6 sm:p-8 btn-brand shadow-lg relative overflow-hidden">
+                            <div class="relative z-10 max-w-2xl space-y-2">
+                                <span class="inline-block text-[11px] font-bold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full">Atención Rápida Online</span>
+                                <h2 class="text-2xl sm:text-3xl font-extrabold leading-tight">${escapeHtml(tienda.nombreNegocio)}</h2>
+                                <p class="text-sm text-white/90">${escapeHtml(tienda.branding?.eslogan || 'Agenda citas, consulta precios y resuelve dudas al instante.')}</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                            <div class="lg:col-span-5 order-1 lg:order-2 lg:sticky lg:top-24">
+                                ${htmlCajaChat('h-[520px]')}
+                            </div>
+                            <div class="lg:col-span-7 order-2 lg:order-1">
+                                ${htmlCatalogo('grid-cols-1 sm:grid-cols-2')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            renderizarItemsCatalogo();
+
+            const input = document.getElementById('chat-input');
+            const counter = document.getElementById('char-count');
+            if (input && counter) {
+                input.addEventListener('input', () => {
+                    counter.textContent = `${input.value.length} / 400`;
+                });
+            }
+        }
+
+        function cambiarFiltroModulo(mod) {
+            filtroModulo = mod;
+            document.querySelectorAll('.tab-mod').forEach(btn => {
+                if (btn.dataset.mod === mod) {
+                    btn.className = 'tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold btn-brand cursor-pointer';
+                } else {
+                    btn.className = 'tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold bg-brand-soft text-brand cursor-pointer';
+                }
+            });
+            renderizarItemsCatalogo();
+        }
+
+        function filtrarTextoCatalogo(val) {
+            busquedaCatalogo = String(val || '').trim().toLowerCase();
+            renderizarItemsCatalogo();
+        }
+
+        function consultarServicioEnChat(nombreServicio) {
+            const input = document.getElementById('chat-input');
+            if (!input) {
+                const url = construirEnlaceWhatsApp(`Hola, me gustaría agendar o consultar sobre: ${nombreServicio}`);
+                if (url) window.open(url, '_blank', 'noopener,noreferrer');
+                return;
+            }
+            input.value = `Hola, quiero información y horarios para: ${nombreServicio}`;
+            input.focus();
+            input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function enviarSugerencia(texto) {
+            const input = document.getElementById('chat-input');
+            if (!input) return;
+            input.value = texto;
+            enviarMensajePublico(new Event('submit'));
+        }
+
+        function agregarBurbuja(texto, esUsuario = false) {
+            const box = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = esUsuario
+                ? 'btn-brand p-3.5 rounded-2xl rounded-tr-sm max-w-[85%] ml-auto text-sm shadow-sm whitespace-pre-wrap break-words'
+                : `${claseTarjeta()} p-3.5 rounded-2xl rounded-tl-sm max-w-[88%] text-sm shadow-sm whitespace-pre-wrap break-words`;
+            div.textContent = texto;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        async function enviarMensajePublico(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const btn = document.getElementById('chat-send-btn');
+            const texto = input.value.trim();
+            if (!texto) return;
+
+            agregarBurbuja(texto, true);
+            input.value = '';
+            const counter = document.getElementById('char-count');
+            if (counter) counter.textContent = '0 / 400';
+
+            btn.disabled = true;
+            const box = document.getElementById('chat-messages');
+            const loadingEl = document.createElement('div');
+            loadingEl.className = 'text-xs opacity-60 italic px-2';
+            loadingEl.textContent = 'Escribiendo respuesta...';
+            box.appendChild(loadingEl);
+            box.scrollTop = box.scrollHeight;
+
+            try {
+                const res = await fetch(`/api/whatsapp/public-chat/${encodeURIComponent(slug)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: texto, sessionId })
+                });
+                const data = await res.json();
+                loadingEl.remove();
+
+                if (res.ok && data.success) {
+                    agregarBurbuja(data.reply, false);
+                } else {
+                    agregarBurbuja(data.message || 'No pudimos procesar tu mensaje ahora.', false);
+                }
+            } catch (_) {
+                loadingEl.remove();
+                agregarBurbuja('Error temporal de conexión. Intenta nuevamente o escríbenos por WhatsApp.', false);
+            } finally {
+                btn.disabled = false;
+                input.focus();
+            }
+        }
+
+        async function iniciarPortal() {
+            if (!slug) {
+                document.getElementById('estado-carga').classList.add('hidden');
+                document.getElementById('estado-error').classList.remove('hidden');
+                return;
+            }
+            try {
+                const res = await fetch(`/api/tenants/public/${encodeURIComponent(slug)}`);
+                const json = await res.json();
+                if (!res.ok || !json.success || !json.data) throw new Error('No encontrada');
+
+                tienda = json.data;
+                aplicarBranding(tienda.branding);
+                montarDistribucion();
+
+                document.getElementById('estado-carga').classList.add('hidden');
+                document.getElementById('app-portal').classList.remove('hidden');
+            } catch (_) {
+                document.getElementById('estado-carga').classList.add('hidden');
+                document.getElementById('estado-error').classList.remove('hidden');
+            }
+        }
+
+        iniciarPortal();
+    </script>
+</body>
+</html>

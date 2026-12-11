@@ -3,467 +3,553 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SuperAdmin HQ - Control Binacional SaaS (Conectado a MongoDB)</title>
+    <title>SuperAdmin HQ · MascotasIADev</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    </style>
 </head>
-<body class="bg-slate-900 text-slate-100 flex h-screen font-sans overflow-hidden">
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col lg:flex-row">
 
-    <!-- ================================================================= -->
-    <!-- 🧭 MENÚ LATERAL (EXCLUSIVO DEL DUEÑO DEL SAAS)                    -->
-    <!-- ================================================================= -->
-    <aside class="w-64 bg-slate-950 border-r border-slate-800 flex flex-col justify-between z-10">
+    <!-- Contenedor de notificaciones Toast -->
+    <div id="toast-container" class="fixed top-5 right-5 z-[100] space-y-2 max-w-sm"></div>
+
+    <!-- SIDEBAR EJECUTIVO -->
+    <aside class="w-full lg:w-64 bg-slate-900/90 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col justify-between shrink-0">
         <div>
-            <!-- Logo Master -->
-            <div class="p-6 border-b border-slate-800 flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-indigo-500/30">
-                    👑
+            <div class="p-6 border-b border-slate-800 flex items-center justify-between lg:justify-start gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white text-lg shadow-lg shadow-indigo-600/30">
+                        <i class="fa-solid fa-crown"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-extrabold text-white leading-tight text-sm">MascotasIA HQ</h2>
+                        <span class="text-[11px] text-indigo-400 font-semibold">Torre Binacional EC · CO</span>
+                    </div>
                 </div>
-                <div>
-                    <h2 class="font-bold text-white leading-tight">SaaS Master HQ</h2>
-                    <span class="text-xs text-indigo-400 font-medium">Operación 🇪🇨 EC & 🇨🇴 CO</span>
-                </div>
+                <button onclick="cerrarSesion()" class="lg:hidden text-slate-400 hover:text-red-400 text-sm">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </button>
             </div>
 
-            <!-- Navegación -->
-            <nav class="p-4 space-y-1 text-sm">
-                <p class="px-3 text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Operaciones en Vivo</p>
-                <a href="#" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 font-semibold">
-                    <i class="fa-solid fa-building-shield w-5 text-center"></i>
-                    <span>Clientes (Tenants BD)</span>
-                </a>
-                <a href="#" onclick="cargarTenantsDesdeMongo()" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 transition">
+            <nav class="p-4 flex lg:flex-col gap-1.5 text-sm overflow-x-auto">
+                <button class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 font-semibold whitespace-nowrap">
+                    <i class="fa-solid fa-store w-5 text-center"></i>
+                    <span>Tiendas Afiliadas</span>
+                </button>
+                <button onclick="cargarTenants()" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800/70 hover:text-white transition whitespace-nowrap cursor-pointer">
                     <i class="fa-solid fa-rotate w-5 text-center"></i>
-                    <span>Refrescar Base de Datos</span>
-                </a>
-                <a href="#" onclick="alert('Módulo financiero: Consolida tus cobros en USD de Ecuador y COP de Colombia en una sola caja.')" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 transition">
-                    <i class="fa-solid fa-sack-dollar w-5 text-center"></i>
-                    <span>Facturación & MRR</span>
-                </a>
-                <a href="#" onclick="alert('Monitor técnico: Aquí verás el consumo de tokens de Google Gemini por cada veterinaria.')" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 transition">
-                    <i class="fa-solid fa-microchip w-5 text-center"></i>
-                    <span>Consumo IA (Gemini)</span>
-                </a>
+                    <span>Sincronizar MongoDB</span>
+                </button>
+                <button onclick="abrirModal()" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800/70 hover:text-white transition whitespace-nowrap cursor-pointer">
+                    <i class="fa-solid fa-plus-circle w-5 text-center text-emerald-400"></i>
+                    <span>Nueva Tienda</span>
+                </button>
             </nav>
         </div>
 
-        <!-- Estado del Servidor Render -->
-        <div class="p-4 m-4 rounded-xl bg-slate-900 border border-slate-800 text-xs">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-slate-400 font-semibold">MongoDB + Render:</span>
-                <span id="indicador-conexion" class="flex items-center text-emerald-400 font-bold">
-                    <span class="w-2 h-2 bg-emerald-400 rounded-full mr-1.5 animate-ping"></span> Conectado
-                </span>
+        <div class="hidden lg:block p-4 space-y-3 border-t border-slate-800">
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-400">Motor Global IA:</span>
+                    <span id="badge-killswitch" class="text-emerald-400 font-bold flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Activo
+                    </span>
+                </div>
+                <p id="ui-admin-email" class="text-slate-500 truncate text-[11px]">Verificando sesión...</p>
             </div>
-            <p class="text-slate-500 truncate">mascotasiadev.onrender.com</p>
+            <button onclick="cerrarSesion()" class="w-full py-2.5 rounded-xl bg-slate-800/80 hover:bg-red-500/15 hover:text-red-300 border border-slate-700/80 text-slate-300 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-right-from-bracket"></i> Cerrar Sesión
+            </button>
         </div>
     </aside>
 
-    <!-- ================================================================= -->
-    <!-- 🖥️ ÁREA CENTRAL DE MANDO                                          -->
-    <!-- ================================================================= -->
-    <main class="flex-1 overflow-y-auto p-8 bg-slate-900">
+    <!-- ÁREA PRINCIPAL -->
+    <main class="flex-1 p-5 sm:p-8 overflow-y-auto">
 
-        <!-- Encabezado y Botón de Alta -->
-        <div class="flex justify-between items-center mb-8">
+        <!-- Header -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
             <div>
-                <h1 class="text-2xl font-bold text-white">Control Binacional de Negocios Afiliados (En Vivo con MongoDB)</h1>
-                <p class="text-sm text-slate-400 mt-1">Cada cambio que hagas aquí se guarda directamente en MongoDB Atlas y gobierna el bot de WhatsApp.</p>
+                <h1 class="text-2xl font-extrabold text-white tracking-tight">Control Maestro de Negocios</h1>
+                <p class="text-xs sm:text-sm text-slate-400 mt-1">Plan Emprendedor ($11,99 USD EC · $39.900 COP CO) · 400 chats IA incluidos/mes.</p>
             </div>
-            <div class="flex space-x-3">
-                <button onclick="cargarTenantsDesdeMongo()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-4 py-2.5 rounded-xl font-bold text-sm transition flex items-center space-x-2">
-                    <i class="fa-solid fa-rotate"></i>
-                    <span>Sincronizar</span>
+            <div class="flex items-center gap-3">
+                <button onclick="cargarTenants()" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-rotate"></i> Refrescar
                 </button>
-                <button onclick="abrirModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-lg shadow-indigo-600/30 transition flex items-center space-x-2">
-                    <i class="fa-solid fa-plus"></i>
-                    <span>Dar de Alta Nuevo Cliente</span>
+                <button onclick="abrirModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm shadow-lg shadow-indigo-600/25 transition flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-plus"></i> Dar de Alta Tienda
                 </button>
             </div>
         </div>
 
-        <!-- Tarjetas de Métricas de TU Negocio -->
-        <div class="grid grid-cols-4 gap-6 mb-8">
-            <div class="bg-slate-800/60 border border-slate-700/60 p-5 rounded-xl">
+        <!-- KPIs Reales -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
+            <div class="bg-slate-900/70 border border-slate-800 p-5 rounded-2xl">
                 <div class="flex justify-between items-start">
                     <div>
-                        <p class="text-xs font-bold text-slate-400 uppercase">Ingreso Consolidado (MRR)</p>
-                        <p id="kpi-mrr" class="text-3xl font-extrabold text-emerald-400 mt-1">$0.00 USD</p>
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">MRR Estimado (USD)</p>
+                        <p id="kpi-mrr" class="text-2xl font-extrabold text-emerald-400 mt-1">$0.00</p>
                     </div>
-                    <div class="p-2.5 bg-emerald-500/10 text-emerald-400 rounded-lg"><i class="fa-solid fa-dollar-sign text-lg"></i></div>
+                    <div class="p-2.5 bg-emerald-500/10 text-emerald-400 rounded-xl"><i class="fa-solid fa-sack-dollar"></i></div>
                 </div>
-                <p class="text-xs text-slate-500 mt-3">Suma automática EC + CO en Dólares</p>
+                <p class="text-[11px] text-slate-500 mt-2">Suscripciones activas EC + CO</p>
             </div>
 
-            <div class="bg-slate-800/60 border border-slate-700/60 p-5 rounded-xl">
+            <div class="bg-slate-900/70 border border-slate-800 p-5 rounded-2xl">
                 <div class="flex justify-between items-start">
                     <div>
-                        <p class="text-xs font-bold text-slate-400 uppercase">Negocios Activos en BD</p>
-                        <p id="kpi-clientes" class="text-3xl font-extrabold text-white mt-1">0</p>
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tiendas Activas</p>
+                        <p id="kpi-clientes" class="text-2xl font-extrabold text-white mt-1">0 / 0</p>
                     </div>
-                    <div class="p-2.5 bg-indigo-500/10 text-indigo-400 rounded-lg"><i class="fa-solid fa-earth-americas text-lg"></i></div>
+                    <div class="p-2.5 bg-indigo-500/10 text-indigo-400 rounded-xl"><i class="fa-solid fa-store"></i></div>
                 </div>
-                <p class="text-xs text-slate-500 mt-3">Leídos desde MongoDB Atlas</p>
+                <p class="text-[11px] text-slate-500 mt-2">Aisladas por tenantId en Atlas</p>
             </div>
 
-            <div class="bg-slate-800/60 border border-slate-700/60 p-5 rounded-xl">
+            <div class="bg-slate-900/70 border border-slate-800 p-5 rounded-2xl">
                 <div class="flex justify-between items-start">
                     <div>
-                        <p class="text-xs font-bold text-slate-400 uppercase">Puentes ERP Sanos</p>
-                        <p class="text-3xl font-extrabold text-blue-400 mt-1">100%</p>
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Chats IA del Mes</p>
+                        <p id="kpi-chats" class="text-2xl font-extrabold text-sky-400 mt-1">0</p>
                     </div>
-                    <div class="p-2.5 bg-blue-500/10 text-blue-400 rounded-lg"><i class="fa-solid fa-plug-circle-check text-lg"></i></div>
+                    <div class="p-2.5 bg-sky-500/10 text-sky-400 rounded-xl"><i class="fa-solid fa-comments"></i></div>
                 </div>
-                <p class="text-xs text-slate-500 mt-3">SRI & DIAN Sincronizados</p>
+                <p class="text-[11px] text-slate-500 mt-2">Ventanas 24h atendidas por Gemini</p>
             </div>
 
-            <div class="bg-slate-800/60 border border-slate-700/60 p-5 rounded-xl">
+            <div class="bg-slate-900/70 border border-slate-800 p-5 rounded-2xl">
                 <div class="flex justify-between items-start">
                     <div>
-                        <p class="text-xs font-bold text-slate-400 uppercase">Costo IA (Gemini)</p>
-                        <p class="text-3xl font-extrabold text-amber-400 mt-1">$1.20 USD</p>
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Costo IA Estimado</p>
+                        <p id="kpi-costo-ia" class="text-2xl font-extrabold text-amber-400 mt-1">$0.00</p>
                     </div>
-                    <div class="p-2.5 bg-amber-500/10 text-amber-400 rounded-lg"><i class="fa-solid fa-robot text-lg"></i></div>
+                    <div class="p-2.5 bg-amber-500/10 text-amber-400 rounded-xl"><i class="fa-solid fa-microchip"></i></div>
                 </div>
-                <p class="text-xs text-slate-500 mt-3">Margen de ganancia: >98%</p>
+                <p id="kpi-margen" class="text-[11px] text-emerald-400/90 mt-2 font-semibold">Margen bruto > 90%</p>
             </div>
         </div>
 
-        <!-- Tabla Maestra de Control de Clientes -->
-        <div class="bg-slate-800/40 border border-slate-700/60 rounded-xl overflow-hidden shadow-xl">
-            <div class="p-4 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
-                <h3 class="font-bold text-sm text-slate-200">Panel de Interruptores por Cliente (Conectado a MongoDB Atlas)</h3>
-                <span id="estado-guardado" class="text-xs text-emerald-400 font-semibold">🟢 Datos sincronizados con la nube</span>
+        <!-- Barra de filtros y tabla -->
+        <div class="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="p-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/90">
+                <div class="relative flex-1 max-w-md">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-500 text-xs"></i>
+                    <input id="input-buscar" type="text" oninput="renderizarTabla()" placeholder="Buscar tienda, ciudad o slug..."
+                        class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-9 pr-4 py-2 text-xs text-white outline-none focus:border-indigo-500">
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="filtro-pais" onchange="renderizarTabla()" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 outline-none">
+                        <option value="ALL">🌎 Todos los países</option>
+                        <option value="EC">🇪🇨 Ecuador (USD)</option>
+                        <option value="CO">🇨🇴 Colombia (COP)</option>
+                    </select>
+                </div>
             </div>
 
-            <table class="w-full text-left border-collapse">
-                <thead>
-                    <tr class="bg-slate-900/50 text-slate-400 text-xs uppercase border-b border-slate-700/60">
-                        <th class="p-4">Negocio / País</th>
-                        <th class="p-4">Régimen Fiscal IA</th>
-                        <th class="p-4">Módulos Contratados (Clic guarda en BD)</th>
-                        <th class="p-4">Integración ERP</th>
-                        <th class="p-4">Cobro Suscripción</th>
-                        <th class="p-4">Estado del Bot IA</th>
-                        <th class="p-4 text-right">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody id="tabla-tenants" class="divide-y divide-slate-800 text-sm">
-                    <tr>
-                        <td colspan="7" class="p-8 text-center text-indigo-400 font-bold">
-                            ⏳ Conectando con Render y descargando tus clientes desde MongoDB Atlas...
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[920px]">
+                    <thead>
+                        <tr class="bg-slate-950/60 text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-800">
+                            <th class="p-4">Tienda & Enlace Público</th>
+                            <th class="p-4">País & Tarifa</th>
+                            <th class="p-4">Módulos Activos</th>
+                            <th class="p-4">Consumo IA (Mes)</th>
+                            <th class="p-4">Estado</th>
+                            <th class="p-4 text-right">Accesos</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-tenants" class="divide-y divide-slate-800/80 text-sm">
+                        <tr>
+                            <td colspan="6" class="p-10 text-center text-slate-400 text-xs">
+                                <i class="fa-solid fa-circle-notch fa-spin mr-2 text-indigo-400"></i> Cargando tiendas desde MongoDB Atlas...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
-
     </main>
 
-    <!-- ================================================================= -->
-    <!-- ➕ MODAL PARA DAR DE ALTA UNA NUEVA VETERINARIA EN MONGODB        -->
-    <!-- ================================================================= -->
-    <div id="modal-nuevo" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50">
-        <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
-            <div class="flex justify-between items-center border-b border-slate-700 pb-4 mb-5">
-                <h3 class="text-lg font-bold text-white">➕ Registrar Nuevo Negocio en MongoDB</h3>
-                <button onclick="cerrarModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
-            </div>
-
-            <div class="space-y-4 text-sm">
+    <!-- MODAL: CREAR NUEVA TIENDA + ADMIN DE TIENDA -->
+    <div id="modal-nuevo" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-xl p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-4 mb-5">
                 <div>
-                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Nombre Comercial del Cliente:</label>
-                    <input type="text" id="input-nombre" placeholder="Ej. Peluquería Canina Peluditos" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white outline-none focus:border-indigo-500">
+                    <h3 class="text-lg font-extrabold text-white">Registrar Nueva Tienda</h3>
+                    <p class="text-xs text-slate-400">Crea el negocio, su enlace `/c/:slug` y el acceso del dueño en un paso.</p>
+                </div>
+                <button onclick="cerrarModal()" class="text-slate-400 hover:text-white p-1 cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+
+            <form id="form-nueva-tienda" class="space-y-4 text-sm">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Nombre Comercial *</label>
+                        <input type="text" id="in-nombre" required placeholder="Ej. Vet & Spa Patitas"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Tenant ID Único *</label>
+                        <input type="text" id="in-tenant" required placeholder="Ej. 593991234567"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white font-mono outline-none focus:border-indigo-500">
+                    </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase mb-1">País y Régimen Tributario:</label>
-                        <select id="input-pais" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-amber-400 font-bold outline-none">
-                            <option value="EC">🇪🇨 Ecuador (USD $ · IVA 15%)</option>
-                            <option value="CO">🇨🇴 Colombia (COP $ · IVA 19%)</option>
+                        <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">País y Plan</label>
+                        <select id="in-pais" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-amber-400 font-bold outline-none">
+                            <option value="EC">🇪🇨 EC ($11,99)</option>
+                            <option value="CO">🇨🇴 CO ($39.900)</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Ciudad:</label>
-                        <input type="text" id="input-ciudad" placeholder="Ej. Quito / Bogotá / Medellín" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white outline-none focus:border-indigo-500">
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase mb-1">ID Teléfono Meta (Tenant ID):</label>
-                        <input type="text" id="input-tenant" placeholder="Ej. 573028665643" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white font-mono outline-none focus:border-indigo-500">
+                        <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Ciudad</label>
+                        <input type="text" id="in-ciudad" placeholder="Quito / Bogotá"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white outline-none focus:border-indigo-500">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Sistema ERP que usa:</label>
-                        <select id="input-erp" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white outline-none">
-                            <option value="Contífico API (EC)">Contífico API (Ecuador)</option>
-                            <option value="Siigo / Alegra API (CO)">Siigo / Alegra API (Colombia)</option>
-                            <option value="Excel / CSV Manual">Excel / CSV Manual</option>
-                            <option value="Google Sheets Live">Google Sheets En Vivo</option>
-                        </select>
+                        <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">WhatsApp Tienda</label>
+                        <input type="text" id="in-wapp" placeholder="593987654321"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white font-mono outline-none focus:border-indigo-500">
                     </div>
                 </div>
 
-                <div class="pt-2">
-                    <label class="block text-xs font-bold text-slate-400 uppercase mb-2">Selecciona los Módulos que pagó este cliente:</label>
-                    <div class="grid grid-cols-3 gap-3">
-                        <label class="flex items-center space-x-2 bg-slate-900 border border-slate-700 p-3 rounded-lg cursor-pointer hover:border-emerald-500">
-                            <input type="checkbox" id="chk-vet" checked class="accent-emerald-500 w-4 h-4">
-                            <span class="text-xs font-bold text-emerald-400">🏥 Veterinaria</span>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-400 uppercase mb-2">Módulos Habilitados</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                        <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 p-2.5 rounded-xl cursor-pointer">
+                            <input type="checkbox" id="chk-vet" checked class="accent-emerald-500"> <span>🏥 Vet</span>
                         </label>
-                        <label class="flex items-center space-x-2 bg-slate-900 border border-slate-700 p-3 rounded-lg cursor-pointer hover:border-purple-500">
-                            <input type="checkbox" id="chk-spa" class="accent-purple-500 w-4 h-4">
-                            <span class="text-xs font-bold text-purple-400">✂️ Pet Spa</span>
+                        <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 p-2.5 rounded-xl cursor-pointer">
+                            <input type="checkbox" id="chk-spa" checked class="accent-purple-500"> <span>✂️ Spa</span>
                         </label>
-                        <label class="flex items-center space-x-2 bg-slate-900 border border-slate-700 p-3 rounded-lg cursor-pointer hover:border-amber-500">
-                            <input type="checkbox" id="chk-shop" class="accent-amber-500 w-4 h-4">
-                            <span class="text-xs font-bold text-amber-400">🛍️ Pet Shop</span>
+                        <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 p-2.5 rounded-xl cursor-pointer">
+                            <input type="checkbox" id="chk-shop" checked class="accent-amber-500"> <span>🛍️ Shop</span>
+                        </label>
+                        <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 p-2.5 rounded-xl cursor-pointer">
+                            <input type="checkbox" id="chk-guarderia" class="accent-sky-500"> <span>🏡 Hotel</span>
+                        </label>
+                        <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 p-2.5 rounded-xl cursor-pointer">
+                            <input type="checkbox" id="chk-domicilios" class="accent-rose-500"> <span>🚐 Ruta</span>
                         </label>
                     </div>
                 </div>
-            </div>
 
-            <div class="flex justify-end space-x-3 mt-6 pt-4 border-t border-slate-700">
-                <button onclick="cerrarModal()" class="px-4 py-2 rounded-lg text-slate-400 hover:bg-slate-700 text-sm font-semibold">Cancelar</button>
-                <button id="btn-guardar-modal" onclick="guardarNuevoCliente()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2 rounded-lg text-sm font-bold shadow-lg">Guardar en MongoDB</button>
-            </div>
+                <div class="pt-3 border-t border-slate-800 space-y-3">
+                    <p class="text-xs font-bold text-indigo-400 flex items-center gap-2">
+                        <i class="fa-solid fa-user-shield"></i> Usuario Dueño de la Tienda (Opcional pero recomendado)
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <input type="text" id="in-admin-nombre" placeholder="Nombre del dueño"
+                            class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-indigo-500">
+                        <input type="email" id="in-admin-email" placeholder="correo@tienda.com"
+                            class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-indigo-500">
+                        <input type="password" id="in-admin-pass" placeholder="Clave (mín. 8 car.)" minlength="8"
+                            class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-4 border-t border-slate-800">
+                    <button type="button" onclick="cerrarModal()" class="px-4 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800 text-xs font-bold cursor-pointer">Cancelar</button>
+                    <button id="btn-guardar-modal" type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-lg cursor-pointer">
+                        Crear Tienda en MongoDB
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
-    <!-- ================================================================= -->
-    <!-- 🧠 LÓGICA DE CONEXIÓN EN TIEMPO REAL CON RENDER Y MONGODB         -->
-    <!-- ================================================================= -->
     <script>
-        const API_URL = 'https://mascotasiadev.onrender.com/api/tenants';
         let clientes = [];
 
-        // 1. DESCARGAR CLIENTES REALES DESDE MONGODB ATLAS
-        async function cargarTenantsDesdeMongo() {
-            const tbody = document.getElementById('tabla-tenants');
-            const estado = document.getElementById('estado-guardado');
-            estado.innerText = '⏳ Consultando MongoDB Atlas...';
+        function escapeHtml(str = '') {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
 
+        function toast(mensaje, tipo = 'ok') {
+            const cont = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const colores = tipo === 'error'
+                ? 'bg-red-950/95 border-red-500/40 text-red-200'
+                : 'bg-slate-900/95 border-emerald-500/40 text-emerald-200';
+            el.className = `${colores} border px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold flex items-center gap-2.5 transition-all`;
+            el.innerHTML = `<i class="fa-solid ${tipo === 'error' ? 'fa-circle-xmark text-red-400' : 'fa-circle-check text-emerald-400'}"></i><span>${escapeHtml(mensaje)}</span>`;
+            cont.appendChild(el);
+            setTimeout(() => el.remove(), 3800);
+        }
+
+        async function verificarSesionSuperAdmin() {
             try {
-                const respuesta = await fetch(API_URL);
-                const json = await respuesta.json();
-
-                if (json.success) {
-                    clientes = json.data;
-                    renderizarTabla();
-                    estado.innerText = '🟢 Sincronizado con MongoDB Atlas';
-                } else {
-                    tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-red-400">Error al leer datos del servidor.</td></tr>`;
+                const res = await fetch('/api/auth/me', { credentials: 'include' });
+                if (!res.ok) {
+                    window.location.href = '/login';
+                    return false;
                 }
-            } catch (error) {
-                console.error("Error conectando con Render:", error);
-                tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-red-400">❌ No se pudo conectar con ${API_URL}. Verifica que Render haya terminado de desplegar.</td></tr>`;
+                const data = await res.json();
+                if (!data.success || data.user?.rol !== 'superadmin') {
+                    window.location.href = '/panel';
+                    return false;
+                }
+                document.getElementById('ui-admin-email').textContent = data.user.email;
+                return true;
+            } catch (_) {
+                window.location.href = '/login';
+                return false;
             }
         }
 
-        // 2. CALCULAR TARIFA MENSUAL EN USD Y EQUIVALENTE EN COP
-        function calcularTarifa(modulos, pais) {
-            const mod = modulos || { vet: false, spa: false, shop: false };
-            const total = (mod.vet ? 1 : 0) + (mod.spa ? 1 : 0) + (mod.shop ? 1 : 0);
-            let usd = 0;
-            if (total === 1) usd = 29;
-            if (total === 2) usd = 49;
-            if (total === 3) usd = 79;
+        async function cerrarSesion() {
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+            window.location.href = '/login';
+        }
 
-            if (pais === 'CO') {
-                const cop = usd * 4000;
-                const copFormateado = new Intl.NumberFormat('es-CO').format(cop);
-                return { usd, textoMostrar: `$${copFormateado} COP`, subtexto: `($${usd} USD)` };
-            } else {
-                return { usd, textoMostrar: `$${usd}.00 USD`, subtexto: `Facturación EC` };
+        async function cargarTenants() {
+            try {
+                const res = await fetch('/api/tenants', { credentials: 'include' });
+                if (res.status === 401 || res.status === 403) {
+                    window.location.href = '/login';
+                    return;
+                }
+                const json = await res.json();
+                if (!json.success) throw new Error(json.message);
+
+                clientes = json.data || [];
+                const ks = document.getElementById('badge-killswitch');
+                if (json.aiGlobalEnabled) {
+                    ks.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Activo';
+                    ks.className = 'text-emerald-400 font-bold flex items-center gap-1.5';
+                } else {
+                    ks.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-500"></span> Pausado (Kill Switch)';
+                    ks.className = 'text-red-400 font-bold flex items-center gap-1.5';
+                }
+                renderizarTabla();
+            } catch (err) {
+                toast('Error cargando clientes desde MongoDB', 'error');
             }
         }
 
-        // 3. DIBUJAR LA TABLA CON LOS DATOS REALES DE MONGODB
         function renderizarTabla() {
             const tbody = document.getElementById('tabla-tenants');
-            tbody.innerHTML = '';
+            const query = document.getElementById('input-buscar').value.trim().toLowerCase();
+            const paisFiltro = document.getElementById('filtro-pais').value;
 
-            let mrrTotalUSD = 0;
-            let clientesActivos = 0;
+            let mrrUsd = 0;
+            let activos = 0;
+            let totalChats = 0;
 
-            if (clientes.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-400">No hay negocios registrados aún. Haz clic en "+ Dar de Alta Nuevo Cliente".</td></tr>`;
+            clientes.forEach(c => {
+                const usadas = c.iaControl?.conversacionesUsadas || 0;
+                totalChats += usadas;
+                if (c.activo) {
+                    activos++;
+                    mrrUsd += (c.pais === 'CO') ? 9.98 : 11.99;
+                }
+            });
+
+            const costoIaEst = totalChats * 0.002;
+            const margen = mrrUsd > 0 ? Math.max(0, ((mrrUsd - costoIaEst) / mrrUsd) * 100) : 100;
+
+            document.getElementById('kpi-mrr').textContent = `$${mrrUsd.toFixed(2)}`;
+            document.getElementById('kpi-clientes').textContent = `${activos} / ${clientes.length}`;
+            document.getElementById('kpi-chats').textContent = totalChats.toLocaleString('es-EC');
+            document.getElementById('kpi-costo-ia').textContent = `$${costoIaEst.toFixed(2)}`;
+            document.getElementById('kpi-margen').textContent = `Margen bruto IA: ${margen.toFixed(1)}%`;
+
+            const filtrados = clientes.filter(c => {
+                const okPais = paisFiltro === 'ALL' || c.pais === paisFiltro;
+                const texto = `${c.nombreNegocio} ${c.ciudad} ${c.slug} ${c.tenantId}`.toLowerCase();
+                return okPais && (!query || texto.includes(query));
+            });
+
+            if (filtrados.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-10 text-center text-slate-500 text-xs">No se encontraron negocios con ese filtro.</td></tr>`;
                 return;
             }
 
-            clientes.forEach((c, index) => {
-                // Aseguramos valores por defecto si en la base había un registro antiguo de la Fase 1
-                const modulos = c.modulos || { vet: true, spa: true, shop: true };
-                const pais = c.pais || 'EC';
-                const ciudad = c.ciudad || (pais === 'EC' ? 'Ecuador' : 'Colombia');
-                const tenantId = c.tenantId || c.telefonoWhatsAppId || 'sin-id';
-                const erp = c.erp || 'Excel / CSV Manual';
+            tbody.innerHTML = filtrados.map(c => {
+                const mod = c.modulos || {};
+                const usadas = c.iaControl?.conversacionesUsadas || 0;
+                const limite = (c.iaControl?.limiteMensual || 400) + (c.iaControl?.recargasExtra || 0);
+                const pct = Math.min(100, Math.round((usadas / Math.max(1, limite)) * 100));
+                const barColor = pct >= 95 ? 'bg-red-500' : pct >= 80 ? 'bg-amber-400' : 'bg-emerald-500';
+                const tarifa = c.pais === 'CO' ? '$39.900 COP' : '$11.99 USD';
+                const badgePais = c.pais === 'CO'
+                    ? '<span class="bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded text-[11px] font-bold">🇨🇴 CO · 19%</span>'
+                    : '<span class="bg-blue-500/15 text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded text-[11px] font-bold">🇪🇨 EC · 15%</span>';
 
-                const infoTarifa = calcularTarifa(modulos, pais);
-                if (c.activo) {
-                    mrrTotalUSD += infoTarifa.usd;
-                    clientesActivos++;
-                }
+                const tid = escapeHtml(c.tenantId);
+                const slug = escapeHtml(c.slug || '');
 
-                const badgePais = pais === 'EC' 
-                    ? `<span class="bg-blue-500/20 text-blue-300 border border-blue-500/30 px-2.5 py-1 rounded-md text-xs font-bold">🇪🇨 USD · IVA 15%</span>`
-                    : `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-md text-xs font-bold">🇨🇴 COP · IVA 19%</span>`;
-
-                tbody.innerHTML += `
-                    <tr class="hover:bg-slate-800/40 transition ${!c.activo ? 'opacity-50' : ''}">
+                return `
+                    <tr class="hover:bg-slate-800/30 transition ${!c.activo ? 'opacity-55' : ''}">
                         <td class="p-4">
-                            <p class="font-bold text-white">${c.nombreNegocio}</p>
-                            <p class="text-xs text-slate-400">📍 ${ciudad} · <span class="font-mono text-indigo-400">${tenantId}</span></p>
+                            <p class="font-bold text-white">${escapeHtml(c.nombreNegocio)}</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">📍 ${escapeHtml(c.ciudad || '')} · <span class="font-mono text-slate-500">${tid}</span></p>
+                            ${slug ? `<a href="/c/${slug}" target="_blank" class="inline-flex items-center gap-1 text-[11px] text-indigo-400 hover:text-indigo-300 mt-1 font-mono">/c/${slug} <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i></a>` : ''}
                         </td>
-                        <td class="p-4">${badgePais}</td>
                         <td class="p-4">
-                            <div class="flex space-x-2">
-                                <button onclick="toggleModulo(${index}, 'vet')" class="px-2.5 py-1 rounded-md text-xs font-bold border transition ${modulos.vet ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-900 text-slate-600 border-slate-800'}">
-                                    🏥 Vet
-                                </button>
-                                <button onclick="toggleModulo(${index}, 'spa')" class="px-2.5 py-1 rounded-md text-xs font-bold border transition ${modulos.spa ? 'bg-purple-500/20 text-purple-300 border-purple-500/40' : 'bg-slate-900 text-slate-600 border-slate-800'}">
-                                    ✂️ Spa
-                                </button>
-                                <button onclick="toggleModulo(${index}, 'shop')" class="px-2.5 py-1 rounded-md text-xs font-bold border transition ${modulos.shop ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-900 text-slate-600 border-slate-800'}">
-                                    🛍️ Shop
-                                </button>
+                            ${badgePais}
+                            <p class="text-xs font-extrabold text-emerald-400 mt-1.5">${tarifa}/mes</p>
+                        </td>
+                        <td class="p-4">
+                            <div class="flex flex-wrap gap-1.5">
+                                ${renderBtnModulo(tid, 'vet', '🏥 Vet', mod.vet, 'emerald')}
+                                ${renderBtnModulo(tid, 'spa', '✂️ Spa', mod.spa, 'purple')}
+                                ${renderBtnModulo(tid, 'shop', '🛍️ Shop', mod.shop, 'amber')}
+                                ${renderBtnModulo(tid, 'guarderia', '🏡 Hotel', mod.guarderia, 'sky')}
+                                ${renderBtnModulo(tid, 'domicilios', '🚐 Ruta', mod.domicilios, 'rose')}
                             </div>
                         </td>
-                        <td class="p-4">
-                            <span class="text-xs bg-slate-800 border border-slate-700 px-2.5 py-1 rounded-lg text-slate-300">
-                                🔌 ${erp}
-                            </span>
+                        <td class="p-4 w-52">
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="font-bold text-slate-200">${usadas} / ${limite}</span>
+                                <span class="text-slate-400">${pct}%</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mb-2">
+                                <div class="${barColor} h-full rounded-full" style="width:${pct}%"></div>
+                            </div>
+                            <button onclick="recargarIA('${tid}')" class="text-[10px] font-bold text-indigo-300 hover:text-white bg-indigo-500/15 hover:bg-indigo-600 border border-indigo-500/30 px-2 py-0.5 rounded-md transition cursor-pointer">
+                                +500 chats ($2,99)
+                            </button>
                         </td>
                         <td class="p-4">
-                            <p class="font-bold text-emerald-400">${infoTarifa.textoMostrar}</p>
-                            <p class="text-xs text-slate-500">${infoTarifa.subtexto}</p>
-                        </td>
-                        <td class="p-4">
-                            <button onclick="toggleEstadoCliente(${index})" class="px-3 py-1 rounded-full text-xs font-bold transition flex items-center space-x-1.5 ${c.activo ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-red-500/20 text-red-400 border border-red-500/30'}">
+                            <button onclick="toggleEstado('${tid}')" class="px-3 py-1 rounded-full text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer ${c.activo ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-red-500/15 text-red-300 border-red-500/30'}">
                                 <span class="w-2 h-2 rounded-full ${c.activo ? 'bg-emerald-400' : 'bg-red-400'}"></span>
-                                <span>${c.activo ? 'IA Activa' : 'Suspendido'}</span>
+                                ${c.activo ? 'Activa' : 'Suspendida'}
                             </button>
                         </td>
                         <td class="p-4 text-right">
-                            <a href="app-cliente.html?tenantId=${tenantId}" target="_blank" class="text-indigo-400 hover:text-indigo-300 text-xs font-bold border border-indigo-500/30 bg-indigo-500/10 px-3 py-1.5 rounded-lg transition">
-                                Ver Panel ↗
+                            <a href="/panel?tenantId=${encodeURIComponent(c.tenantId)}" target="_blank" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                                Abrir Panel <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
                             </a>
                         </td>
                     </tr>
                 `;
+            }).join('');
+        }
+
+        function renderBtnModulo(tid, key, label, activo, color) {
+            const activeStyles = {
+                emerald: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+                purple: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+                amber: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+                sky: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
+                rose: 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+            };
+            const cls = activo ? activeStyles[color] : 'bg-slate-950 text-slate-600 border-slate-800';
+            return `<button onclick="toggleModulo('${tid}', '${key}')" class="px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${cls}">${label}</button>`;
+        }
+
+        async function toggleModulo(tenantId, modulo) {
+            const c = clientes.find(x => x.tenantId === tenantId);
+            if (!c) return;
+            c.modulos = { ...(c.modulos || {}), [modulo]: !c.modulos?.[modulo] };
+            renderizarTabla();
+
+            const res = await fetch(`/api/tenants/update/${encodeURIComponent(tenantId)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ modulos: c.modulos })
             });
-
-            document.getElementById('kpi-mrr').innerText = `$${mrrTotalUSD}.00 USD`;
-            document.getElementById('kpi-clientes').innerText = clientesActivos;
+            if (res.ok) toast(`Módulo actualizado para ${c.nombreNegocio}`);
+            else toast('Error actualizando módulo', 'error');
         }
 
-        // 4. GUARDAR CAMBIO DE MÓDULOS EN VIVO EN MONGODB
-        async function toggleModulo(index, modulo) {
-            const cliente = clientes[index];
-            const tenantId = cliente.tenantId || cliente.telefonoWhatsAppId;
-            if (!cliente.modulos) cliente.modulos = { vet: true, spa: true, shop: true };
-            
-            cliente.modulos[modulo] = !cliente.modulos[modulo];
+        async function toggleEstado(tenantId) {
+            const c = clientes.find(x => x.tenantId === tenantId);
+            if (!c) return;
+            c.activo = !c.activo;
             renderizarTabla();
 
-            document.getElementById('estado-guardado').innerText = '💾 Guardando cambio en MongoDB...';
+            const res = await fetch(`/api/tenants/update/${encodeURIComponent(tenantId)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ activo: c.activo })
+            });
+            if (res.ok) toast(c.activo ? `${c.nombreNegocio} reactivada` : `${c.nombreNegocio} suspendida`);
+            else toast('Error actualizando estado', 'error');
+        }
 
-            try {
-                await fetch(`${API_URL}/update/${tenantId}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ modulos: cliente.modulos })
-                });
-                document.getElementById('estado-guardado').innerText = '✅ Módulos actualizados en MongoDB';
-            } catch (err) {
-                alert('Error al guardar en la base de datos');
+        async function recargarIA(tenantId) {
+            const res = await fetch(`/api/tenants/update/${encodeURIComponent(tenantId)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ recargaChats: 500 })
+            });
+            if (res.ok) {
+                toast('+500 conversaciones IA agregadas al cupo mensual');
+                cargarTenants();
+            } else {
+                toast('No se pudo aplicar la recarga', 'error');
             }
         }
 
-        // 5. SUSPENDER O REACTIVAR EL SERVICIO EN MONGODB
-        async function toggleEstadoCliente(index) {
-            const cliente = clientes[index];
-            const tenantId = cliente.tenantId || cliente.telefonoWhatsAppId;
-            cliente.activo = !cliente.activo;
-            renderizarTabla();
-
-            document.getElementById('estado-guardado').innerText = '💾 Actualizando estado del bot...';
-
-            try {
-                await fetch(`${API_URL}/update/${tenantId}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ activo: cliente.activo })
-                });
-                const estadoTexto = cliente.activo ? 'REACTIVADO' : 'SUSPENDIDO POR FALTA DE PAGO';
-                document.getElementById('estado-guardado').innerText = `✅ Estado ${estadoTexto} guardado en BD`;
-            } catch (err) {
-                alert('Error al cambiar estado en la base de datos');
-            }
-        }
-
-        // Control del Modal
         function abrirModal() { document.getElementById('modal-nuevo').classList.remove('hidden'); }
         function cerrarModal() { document.getElementById('modal-nuevo').classList.add('hidden'); }
 
-        // 6. CREAR NUEVO CLIENTE EN MONGODB ATLAS
-        async function guardarNuevoCliente() {
-            const nombreNegocio = document.getElementById('input-nombre').value.trim();
-            const pais = document.getElementById('input-pais').value;
-            const ciudad = document.getElementById('input-ciudad').value.trim() || (pais === 'EC' ? 'Quito, Ecuador' : 'Bogotá, Colombia');
-            const tenantId = document.getElementById('input-tenant').value.trim();
-            const erp = document.getElementById('input-erp').value;
-            const vet = document.getElementById('chk-vet').checked;
-            const spa = document.getElementById('chk-spa').checked;
-            const shop = document.getElementById('chk-shop').checked;
-
-            if (!nombreNegocio || !tenantId) {
-                alert("Por favor completa el nombre del negocio y su ID de teléfono de Meta.");
-                return;
-            }
-
+        document.getElementById('form-nueva-tienda').addEventListener('submit', async (e) => {
+            e.preventDefault();
             const btn = document.getElementById('btn-guardar-modal');
-            btn.innerText = '⏳ Guardando...';
             btn.disabled = true;
+            btn.textContent = 'Guardando...';
 
             try {
-                const respuesta = await fetch(`${API_URL}/create`, {
+                const payload = {
+                    nombreNegocio: document.getElementById('in-nombre').value.trim(),
+                    tenantId: document.getElementById('in-tenant').value.trim(),
+                    pais: document.getElementById('in-pais').value,
+                    ciudad: document.getElementById('in-ciudad').value.trim(),
+                    telefonoWhatsAppPublico: document.getElementById('in-wapp').value.trim(),
+                    modulos: {
+                        vet: document.getElementById('chk-vet').checked,
+                        spa: document.getElementById('chk-spa').checked,
+                        shop: document.getElementById('chk-shop').checked,
+                        guarderia: document.getElementById('chk-guarderia').checked,
+                        domicilios: document.getElementById('chk-domicilios').checked
+                    },
+                    adminNombre: document.getElementById('in-admin-nombre').value.trim(),
+                    adminEmail: document.getElementById('in-admin-email').value.trim(),
+                    adminPassword: document.getElementById('in-admin-pass').value
+                };
+
+                const res = await fetch('/api/tenants/create', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        tenantId,
-                        nombreNegocio,
-                        pais,
-                        ciudad,
-                        modulos: { vet, spa, shop },
-                        erp
-                    })
+                    credentials: 'include',
+                    body: JSON.stringify(payload)
                 });
+                const json = await res.json();
+                if (!res.ok || !json.success) throw new Error(json.message);
 
-                const json = await respuesta.json();
-
-                if (json.success) {
-                    cerrarModal();
-                    // Limpiar campos
-                    document.getElementById('input-nombre').value = '';
-                    document.getElementById('input-tenant').value = '';
-                    await cargarTenantsDesdeMongo();
-                    alert(`🎉 ¡"${nombreNegocio}" quedó guardado permanentemente en tu MongoDB Atlas!`);
-                } else {
-                    alert(`⚠️ Atención: ${json.message}`);
-                }
-            } catch (error) {
-                alert("❌ Error de red al intentar guardar el cliente.");
+                cerrarModal();
+                e.target.reset();
+                toast(`Tienda "${json.data.nombreNegocio}" creada (/c/${json.data.slug})`);
+                cargarTenants();
+            } catch (err) {
+                toast(err.message || 'Error registrando tienda', 'error');
             } finally {
-                btn.innerText = 'Guardar en MongoDB';
                 btn.disabled = false;
+                btn.textContent = 'Crear Tienda en MongoDB';
             }
-        }
+        });
 
-        // Al abrir la página, descargar inmediatamente los clientes reales de MongoDB
-        cargarTenantsDesdeMongo();
+        (async () => {
+            if (await verificarSesionSuperAdmin()) {
+                cargarTenants();
+            }
+        })();
     </script>
 </body>
 </html>

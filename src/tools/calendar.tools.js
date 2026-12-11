@@ -1,104 +1,146 @@
 /**
- * Herramientas de Agenda para Gemini (Function Calling)
- * Permite a la IA consultar espacios muertos y agendar directamente en MongoDB.
+ * Herramientas de Agenda para Gemini (Function Calling Blindado + UTC-5)
  */
 const CalendarEngineService = require('../services/CalendarEngine');
 const Appointment = require('../models/Appointment');
 const CatalogItem = require('../models/CatalogItem');
+const Tenant = require('../models/Tenant');
+const { escapeRegex } = require('../utils/crypto');
 
-// 1. DEFINICIÓN DE ESTRUCTURA PARA GOOGLE GEMINI
 const calendarToolsDefinition = [
     {
-        name: "consultar_disponibilidad",
-        description: "Consulta las horas disponibles en la agenda del local para una fecha específica.",
+        name: 'consultar_disponibilidad',
+        description: 'Consulta las horas disponibles en la agenda del negocio para una fecha específica.',
         parameters: {
-            type: "OBJECT",
+            type: 'OBJECT',
             properties: {
-                fecha: { type: "STRING", description: "Fecha exacta a consultar en formato YYYY-MM-DD" },
-                servicio_solicitado: { type: "STRING", description: "Nombre del servicio, ej: Baño perro grande, Vacuna" }
+                fecha: { type: 'STRING', description: 'Fecha exacta en formato YYYY-MM-DD' },
+                servicio_solicitado: { type: 'STRING', description: 'Nombre del servicio solicitado' }
             },
-            required: ["fecha", "servicio_solicitado"]
+            required: ['fecha', 'servicio_solicitado']
         }
     },
     {
-        name: "agendar_cita_oficial",
-        description: "Guarda la cita en la base de datos de forma definitiva y devuelve la confirmación.",
+        name: 'agendar_cita_oficial',
+        description: 'Guarda la cita de forma definitiva en MongoDB tras verificar que la hora esté libre.',
         parameters: {
-            type: "OBJECT",
+            type: 'OBJECT',
             properties: {
-                fecha: { type: "STRING", description: "Fecha en formato YYYY-MM-DD" },
-                hora: { type: "STRING", description: "Hora de inicio en formato HH:MM (24 horas)" },
-                servicio: { type: "STRING", description: "Nombre del servicio acordado" },
-                nombre_dueño: { type: "STRING", description: "Nombre completo o de pila del cliente" },
-                nombre_mascota: { type: "STRING", description: "Nombre de la mascota" }
+                fecha: { type: 'STRING', description: 'Fecha en formato YYYY-MM-DD' },
+                hora: { type: 'STRING', description: 'Hora de inicio en formato HH:MM (24 horas)' },
+                servicio: { type: 'STRING', description: 'Nombre del servicio acordado' },
+                nombre_dueno: { type: 'STRING', description: 'Nombre del cliente dueño de la mascota' },
+                nombre_mascota: { type: 'STRING', description: 'Nombre de la mascota' },
+                notas: { type: 'STRING', description: 'Alergias, raza o notas relevantes (opcional)' }
             },
-            required: ["fecha", "hora", "servicio", "nombre_dueño", "nombre_mascota"]
+            required: ['fecha', 'hora', 'servicio', 'nombre_dueno', 'nombre_mascota']
         }
     }
 ];
 
-// 2. EJECUCIÓN LÓGICA CUANDO LA IA DECIDE USAR UNA HERRAMIENTA
-async function ejecutarHerramientaCalendario(nombreFuncion, args, tenantId, fromPhone) {
+async function buscarItemCatalogo(tenantId, textoServicio) {
+    const seguro = escapeRegex(String(textoServicio || '').trim());
+    if (!seguro) return null;
+    const regex = new RegExp(seguro, 'i');
+
+    return CatalogItem.findOne({
+        tenantId,
+        activo: true,
+        $or: [
+            { nombre: regex },
+            { sinonimos: regex }
+        ]
+    }).lean();
+}
+
+async function ejecutarHerramientaCalendario(nombreFuncion, args = {}, tenantId, fromPhone) {
     try {
-        if (nombreFuncion === "consultar_disponibilidad") {
-            let duracion = 30; // Tiempo por contingencia
-            
-            // A. Buscar en el catálogo personalizado del comercio
-            const item = await CatalogItem.findOne({ tenantId, nombre: { $regex: args.servicio_solicitado, $options: 'i' } });
-            
-            if (item && item.duracionMinutos) {
-                duracion = item.duracionMinutos;
-            } else {
-                // B. Si no está, usar la matemática predictiva del motor
-                duracion = CalendarEngineService.calcularDuracionMinutos('general', args.servicio_solicitado);
+        const tenant = await Tenant.findOne({ tenantId }).select('horario').lean();
+        const apertura = tenant?.horario?.apertura ?? 9;
+        const cierre = tenant?.horario?.cierre ?? 18;
+
+        if (nombreFuncion === 'consultar_disponibilidad') {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(String(args.fecha || ''))) {
+                return { estado: 'error_formato', mensaje: 'La fecha debe tener formato YYYY-MM-DD.' };
             }
 
-            // C. Consultar huecos reales
-            const disponibles = await CalendarEngineService.consultarDisponibilidad(tenantId, args.fecha, duracion);
-            
+            const item = await buscarItemCatalogo(tenantId, args.servicio_solicitado);
+            const duracion = item?.duracionMinutos
+                ? item.duracionMinutos
+                : CalendarEngineService.calcularDuracionMinutos('general', args.servicio_solicitado);
+
+            const disponibles = await CalendarEngineService.consultarDisponibilidad(
+                tenantId,
+                args.fecha,
+                duracion,
+                apertura,
+                cierre
+            );
+
             if (disponibles.length === 0) {
-                return { estado: "sin_turnos", mensaje: "No hay disponibilidad para esa fecha." };
+                return { estado: 'sin_turnos', mensaje: 'No hay horarios libres para esa fecha. Sugiere el siguiente día hábil.' };
             }
-            return { estado: "disponible", opciones_hora_libre: disponibles, duracion_calculada_minutos: duracion };
+
+            return {
+                estado: 'disponible',
+                servicio_encontrado: item ? item.nombre : args.servicio_solicitado,
+                opciones_hora_libre: disponibles,
+                duracion_minutos: duracion,
+                requisitos_previos: item?.requisitosPrevios || ''
+            };
         }
 
-        if (nombreFuncion === "agendar_cita_oficial") {
-            let duracion = 30;
-            const item = await CatalogItem.findOne({ tenantId, nombre: { $regex: args.servicio, $options: 'i' } });
-            if (item && item.duracionMinutos) duracion = item.duracionMinutos;
+        if (nombreFuncion === 'agendar_cita_oficial') {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(String(args.fecha || '')) || !/^\d{2}:\d{2}$/.test(String(args.hora || ''))) {
+                return { estado: 'error_formato', mensaje: 'Fecha u hora con formato inválido.' };
+            }
 
-            // Procesar fechas nativas en Node.js
-            const [anio, mes, dia] = args.fecha.split('-');
-            const [h, m] = args.hora.split(':');
-            
-            const fechaInicio = new Date(anio, mes - 1, dia, h, m, 0);
+            const item = await buscarItemCatalogo(tenantId, args.servicio);
+            const duracion = item?.duracionMinutos
+                ? item.duracionMinutos
+                : CalendarEngineService.calcularDuracionMinutos('general', args.servicio);
+
+            const [h, m] = args.hora.split(':').map(Number);
+            const fechaInicio = CalendarEngineService.construirFechaLocal(args.fecha, h, m);
             const fechaFin = new Date(fechaInicio.getTime() + duracion * 60000);
 
-            // Guardar en la base de datos de forma real
+            if (isNaN(fechaInicio.getTime()) || fechaInicio < new Date()) {
+                return { estado: 'hora_pasada', mensaje: 'No se puede agendar en una fecha u hora que ya pasó.' };
+            }
+
+            // Doble verificación anti-choque justo antes de guardar
+            const libre = await CalendarEngineService.verificarBloqueLibre(tenantId, fechaInicio, fechaFin);
+            if (!libre) {
+                return { estado: 'ocupado', mensaje: 'Ese horario acaba de ocuparse. Por favor consulta otra hora disponible.' };
+            }
+
+            const nombreCliente = String(args.nombre_dueno || args['nombre_dueño'] || 'Cliente').trim();
             const nuevaCita = await Appointment.create({
                 tenantId,
                 clienteTelefono: fromPhone,
-                nombreCliente: args.nombre_dueño,
-                nombreMascota: args.nombre_mascota,
-                servicio: args.servicio,
+                nombreCliente,
+                nombreMascota: String(args.nombre_mascota || 'Mascota').trim(),
+                servicio: item ? item.nombre : String(args.servicio).trim(),
                 fechaInicio,
                 fechaFin,
-                estado: 'Confirmada'
+                estado: 'Confirmada',
+                notasIA: String(args.notas || '').trim()
             });
 
-            const horaFinTxt = fechaFin.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit', hour12: false });
-            return { 
-                estado: "exito", 
+            const horaFinTxt = CalendarEngineService.formatearHoraLocal(fechaFin);
+            return {
+                estado: 'exito',
                 id_cita_mongodb: nuevaCita._id,
-                mensaje: `Cita agendada y guardada correctamente. Ocupará el bloque de ${args.hora} a ${horaFinTxt}.`
+                requisitos_previos: item?.requisitosPrevios || '',
+                mensaje: `Cita confirmada para ${nuevaCita.nombreMascota} el ${args.fecha} de ${args.hora} a ${horaFinTxt}.`
             };
         }
+
+        return { estado: 'no_encontrada', mensaje: 'Herramienta desconocida.' };
     } catch (error) {
-        console.error(`❌ Error al ejecutar herramienta ${nombreFuncion}:`, error);
-        return { estado: "error", mensaje: "Fallo interno en la base de datos." };
+        console.error(`❌ Error ejecutando herramienta ${nombreFuncion}:`, error.message);
+        return { estado: 'error', mensaje: 'Error interno verificando agenda.' };
     }
-    
-    return { estado: "no_encontrada", mensaje: "La herramienta no existe." };
 }
 
 module.exports = {

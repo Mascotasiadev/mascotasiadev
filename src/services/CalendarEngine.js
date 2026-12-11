@@ -1,87 +1,97 @@
 /**
  * Motor Matemático de Disponibilidad y Agenda (CalendarEngine)
- * Gestiona duraciones dinámicas, espacios muertos y bloqueos de agenda.
+ * Fijado a UTC-5 (Ecuador / Colombia) para evitar desfases horarios en Render.
  */
-const mongoose = require('mongoose');
+const Appointment = require('../models/Appointment');
+
+const TIMEZONE_LOCAL = 'America/Guayaquil'; // UTC-5 permanente (misma hora que America/Bogota)
+
+function construirFechaLocal(fechaString, hora = 0, minuto = 0) {
+    const h = String(hora).padStart(2, '0');
+    const m = String(minuto).padStart(2, '0');
+    return new Date(`${fechaString}T${h}:${m}:00-05:00`);
+}
+
+function formatearHoraLocal(fechaDate) {
+    return new Intl.DateTimeFormat('es-EC', {
+        timeZone: TIMEZONE_LOCAL,
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23'
+    }).format(fechaDate);
+}
 
 class CalendarEngineService {
-    
-    // ==========================================================
-    // 1. CÁLCULO DINÁMICO DE DURACIÓN (SEGÚN REGLAS DEL MÓDULO)
-    // ==========================================================
-    static calcularDuracionMinutos(modulo, detalles) {
-        // Reglas para Veterinaria (Módulo C)
+
+    static calcularDuracionMinutos(modulo, detalles = '') {
+        const texto = String(detalles).toLowerCase();
         if (modulo === 'veterinaria') {
-            const tipo = detalles.toLowerCase();
-            if (tipo.includes('vacuna') || tipo.includes('desparasita')) return 15;
-            if (tipo.includes('control') || tipo.includes('rutina')) return 30;
-            return 45; // Consulta general o valoración por defecto
+            if (texto.includes('vacuna') || texto.includes('desparasita')) return 15;
+            if (texto.includes('control') || texto.includes('rutina')) return 30;
+            return 45;
         }
-        
-        // Reglas para Pet Spa / Grooming (Módulo B)
         if (modulo === 'spa') {
-            const razaOPeso = detalles.toLowerCase();
-            if (razaOPeso.includes('grande') || razaOPeso.includes('deslanado') || razaOPeso.includes('husky')) return 90;
-            if (razaOPeso.includes('mediano')) return 60;
-            return 45; // Raza pequeña o baño básico por defecto
+            if (texto.includes('grande') || texto.includes('deslanado') || texto.includes('husky') || texto.includes('golden')) return 90;
+            if (texto.includes('mediano')) return 60;
+            return 45;
         }
-        
-        return 30; // Tiempo estándar de contingencia
+        return 30;
     }
 
-    // ==========================================================
-    // 2. DETECCIÓN DE ESPACIOS DISPONIBLES (CRUCE DE HORARIOS)
-    // ==========================================================
     static async consultarDisponibilidad(tenantId, fechaString, duracionNecesaria, horarioApertura = 9, horarioCierre = 18) {
-        // fechaString debe ingresar en formato YYYY-MM-DD
-        const [anio, mes, dia] = fechaString.split('-');
-        
-        // Construimos la ventana de tiempo operativa del negocio
-        const inicioDia = new Date(anio, mes - 1, dia, horarioApertura, 0, 0);
-        const finDia = new Date(anio, mes - 1, dia, horarioCierre, 0, 0);
-        
-        let citasExistentes = [];
-        
-        // ⚠️ En el siguiente paso conectaremos esto al modelo Appointment
-        try {
-            if (mongoose.models.Appointment) {
-                const Appointment = mongoose.model('Appointment');
-                citasExistentes = await Appointment.find({ 
-                    tenantId, 
-                    fechaInicio: { $gte: inicioDia, $lt: finDia },
-                    estado: { $ne: 'Cancelada' }
-                }).lean();
-            }
-        } catch (error) {
-            console.log("⚠️ Modelo Appointment aún no registrado, operando con agenda en blanco.");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fechaString))) {
+            return [];
         }
 
-        let slotsDisponibles = [];
+        const inicioDia = construirFechaLocal(fechaString, horarioApertura, 0);
+        const finDia = construirFechaLocal(fechaString, horarioCierre, 0);
+
+        const citasExistentes = await Appointment.find({
+            tenantId,
+            fechaInicio: { $lt: finDia },
+            fechaFin: { $gt: inicioDia },
+            estado: { $ne: 'Cancelada' }
+        }).lean();
+
+        const ahora = new Date();
+        const slotsDisponibles = [];
         let horaActual = new Date(inicioDia);
 
-        // Algoritmo de búsqueda de huecos (avanzando en bloques de 30 minutos)
         while (horaActual < finDia) {
-            let finPosibleSlot = new Date(horaActual.getTime() + duracionNecesaria * 60000);
-            
-            // Si el servicio termina antes de la hora de cierre
-            if (finPosibleSlot <= finDia) {
-                // Verificar si este bloque choca con alguna cita guardada en MongoDB
-                let hayChoque = citasExistentes.some(cita => {
-                    return (horaActual < cita.fechaFin && finPosibleSlot > cita.fechaInicio);
+            const finPosibleSlot = new Date(horaActual.getTime() + duracionNecesaria * 60000);
+
+            // Evita ofrecer horas que ya pasaron hoy y valida que termine antes del cierre
+            if (horaActual > ahora && finPosibleSlot <= finDia) {
+                const hayChoque = citasExistentes.some(cita => {
+                    return horaActual < cita.fechaFin && finPosibleSlot > cita.fechaInicio;
                 });
 
                 if (!hayChoque) {
-                    // Formatear hora (ej. "09:30" o "14:00")
-                    let horaTexto = horaActual.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit', hour12: false });
-                    slotsDisponibles.push(horaTexto);
+                    slotsDisponibles.push(formatearHoraLocal(horaActual));
                 }
             }
-            // Avanzar el escáner 30 minutos para buscar el siguiente hueco
             horaActual = new Date(horaActual.getTime() + 30 * 60000);
         }
 
         return slotsDisponibles;
     }
+
+    /**
+     * Doble validación anti-choque justo antes de guardar en MongoDB
+     */
+    static async verificarBloqueLibre(tenantId, fechaInicio, fechaFin) {
+        const choque = await Appointment.findOne({
+            tenantId,
+            estado: { $ne: 'Cancelada' },
+            fechaInicio: { $lt: fechaFin },
+            fechaFin: { $gt: fechaInicio }
+        }).lean();
+
+        return !choque;
+    }
 }
+
+CalendarEngineService.construirFechaLocal = construirFechaLocal;
+CalendarEngineService.formatearHoraLocal = formatearHoraLocal;
 
 module.exports = CalendarEngineService;
