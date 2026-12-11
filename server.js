@@ -28,6 +28,7 @@ const dashboardRoutes = require('./src/routes/dashboardRoutes');
 const whatsappRoutes = require('./src/routes/whatsappRoutes');
 const petRoutes = require('./src/routes/petRoutes');
 const spaRoutes = require('./src/routes/spaRoutes');
+const posRoutes = require('./src/routes/posRoutes');
 
 const Tenant = require('./src/models/Tenant');
 const User = require('./src/models/User');
@@ -71,7 +72,6 @@ app.get('/panel', (req, res) => res.render('panel'));
 app.get('/c/:slug', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tienda.html')));
 app.get('/p/:codigo', (req, res) => res.sendFile(path.join(__dirname, 'public', 'placa-qr.html')));
 app.get('/mi-mascota/:token', (req, res) => {
-    // Evita que el token privado se filtre en cabeceras Referer al abrir WhatsApp o Google Maps
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(path.join(__dirname, 'public', 'carnet.html'));
@@ -87,6 +87,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/pets', petRoutes);
 app.use('/api/spa', spaRoutes);
+app.use('/api/pos', posRoutes);
 
 app.get('/api/health', (req, res) => {
     res.status(200).json({ status: 'ok', service: 'MascotasIADev', timestamp: new Date().toISOString() });
@@ -171,7 +172,7 @@ mongoose.connect(process.env.MONGO_URI)
         await inicializarDatosBase();
 
         app.listen(PORT, () => {
-            console.log(`🚀 MascotasIADev blindado (v3.5) corriendo en http://localhost:${PORT}`);
+            console.log(`🚀 MascotasIADev blindado (v4.0 POS) corriendo en http://localhost:${PORT}`);
         });
     })
     .catch(err => {

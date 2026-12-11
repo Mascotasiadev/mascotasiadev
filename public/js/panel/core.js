@@ -67,6 +67,7 @@ function mostrarVista(idVista, btn) {
     if (idVista === 'vista-seguridad' && typeof cargarAuditoria === 'function') cargarAuditoria();
     if (idVista === 'vista-mascotas' && typeof cargarMascotas === 'function') cargarMascotas();
     if (idVista === 'vista-spa' && typeof cargarSpa === 'function') cargarSpa();
+    if (idVista === 'vista-pos' && typeof cargarPos === 'function') cargarPos();
 
     if (window.innerWidth < 1024) {
         document.getElementById('sidebar')?.classList.add('-translate-x-full');
@@ -301,6 +302,8 @@ async function inicializarApp() {
             esAdmin && typeof cargarEquipo === 'function' ? cargarEquipo() : Promise.resolve(),
             esAdmin && typeof cargarAuditoria === 'function' ? cargarAuditoria() : Promise.resolve()
         ]);
+
+        if (typeof cargarPos === 'function') await cargarPos();
     } catch (err) {
         console.error(err);
         toast('Error conectando con el servidor', 'error');

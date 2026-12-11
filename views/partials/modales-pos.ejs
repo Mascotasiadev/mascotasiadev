@@ -1,0 +1,137 @@
+<!-- MODAL: ABRIR CAJA -->
+<div id="modal-abrir-caja" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+            <h3 class="text-base font-extrabold text-slate-900">Abrir Turno de Caja</h3>
+            <button onclick="cerrarModalPos('modal-abrir-caja')" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form id="form-abrir-caja" class="space-y-4 text-xs">
+            <div>
+                <label class="block font-bold text-slate-600 uppercase mb-1">Efectivo Inicial (Base / Suelto)</label>
+                <input id="open-shift-monto" type="number" step="0.01" min="0" value="0" required
+                    class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono text-sm font-bold outline-none focus:border-blue-600">
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="cerrarModalPos('modal-abrir-caja')" class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold cursor-pointer">Cancelar</button>
+                <button type="submit" class="btn-brand px-5 py-2 rounded-xl font-bold cursor-pointer">Iniciar Turno</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: MOVIMIENTO DE CAJA CHICA -->
+<div id="modal-mov-caja" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+            <h3 class="text-base font-extrabold text-slate-900">Movimiento de Caja Chica</h3>
+            <button onclick="cerrarModalPos('modal-mov-caja')" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form id="form-mov-caja" class="space-y-3.5 text-xs">
+            <div>
+                <label class="block font-bold text-slate-600 uppercase mb-1">Tipo</label>
+                <select id="mov-tipo" class="w-full border border-slate-300 rounded-xl p-2.5 font-bold bg-slate-50">
+                    <option value="egreso">➖ Egreso / Gasto (ej. bolsas, agua, mensajería)</option>
+                    <option value="ingreso_extra">➕ Ingreso Extra (ej. cambio agregado)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block font-bold text-slate-600 uppercase mb-1">Monto *</label>
+                <input id="mov-monto" type="number" step="0.01" min="0.01" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono font-bold outline-none">
+            </div>
+            <div>
+                <label class="block font-bold text-slate-600 uppercase mb-1">Motivo *</label>
+                <input id="mov-motivo" type="text" required maxlength="160" placeholder="Ej: Compra de fundas y desinfectante"
+                    class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 outline-none">
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="cerrarModalPos('modal-mov-caja')" class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold cursor-pointer">Cancelar</button>
+                <button type="submit" class="btn-brand px-5 py-2 rounded-xl font-bold cursor-pointer">Guardar Movimiento</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: CIERRE Y ARQUEO DE CAJA -->
+<div id="modal-cerrar-caja" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+            <h3 class="text-base font-extrabold text-slate-900">Arqueo y Cierre de Caja</h3>
+            <button onclick="cerrarModalPos('modal-cerrar-caja')" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div id="close-shift-summary" class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-1.5 text-xs"></div>
+
+        <form id="form-cerrar-caja" class="space-y-3.5 text-xs">
+            <div>
+                <label class="block font-bold text-slate-600 uppercase mb-1">Efectivo Físico Contado en Gaveta *</label>
+                <input id="close-shift-contado" type="number" step="0.01" min="0" required
+                    class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono text-sm font-bold outline-none focus:border-blue-600">
+            </div>
+            <div>
+                <label class="block font-bold text-slate-600 uppercase mb-1">Observaciones de Cierre</label>
+                <textarea id="close-shift-notas" rows="2" placeholder="Opcional..." class="w-full border border-slate-300 rounded-xl p-2.5 outline-none"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="cerrarModalPos('modal-cerrar-caja')" class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold cursor-pointer">Cancelar</button>
+                <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-5 py-2.5 rounded-xl font-bold cursor-pointer">Confirmar Cierre</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: VENDER POR GRAMOS (ALIMENTO A GRANEL) -->
+<div id="modal-gramos" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl space-y-4 text-xs">
+        <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+            <div>
+                <h3 id="gramos-titulo" class="text-base font-extrabold text-slate-900">Venta por Gramos</h3>
+                <p id="gramos-sub" class="text-[11px] text-slate-500"></p>
+            </div>
+            <button onclick="cerrarModalPos('modal-gramos')" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <input type="hidden" id="gramos-item-id">
+
+        <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="setGramosRapido(250)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">250 g</button>
+            <button type="button" onclick="setGramosRapido(500)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">500 g (½ kg)</button>
+            <button type="button" onclick="setGramosRapido(1000)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">1.000 g (1 kg)</button>
+            <button type="button" onclick="setGramosRapido(2000)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">2.000 g (2 kg)</button>
+        </div>
+
+        <div>
+            <label class="block font-bold text-slate-600 uppercase mb-1">Cantidad en Gramos *</label>
+            <input id="gramos-input" type="number" min="10" max="100000" value="500" oninput="actualizarPreviewGramos()"
+                class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono text-sm font-bold outline-none">
+            <p id="gramos-precio-preview" class="text-[11px] font-bold text-brand mt-1.5"></p>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="cerrarModalPos('modal-gramos')" class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold cursor-pointer">Cancelar</button>
+            <button type="button" onclick="confirmarAgregarGramos()" class="btn-brand px-5 py-2 rounded-xl font-bold cursor-pointer">Agregar al Ticket</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: ANULAR VENTA (SOLO ADMIN) -->
+<div id="modal-anular-venta" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl space-y-4 text-xs">
+        <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+            <h3 class="text-base font-extrabold text-red-700">Anular Venta y Restaurar Stock</h3>
+            <button onclick="cerrarModalPos('modal-anular-venta')" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form id="form-anular-venta" class="space-y-3.5">
+            <input type="hidden" id="void-sale-id">
+            <p id="void-sale-label" class="text-slate-600"></p>
+            <div>
+                <label class="block font-bold text-slate-600 uppercase mb-1">Motivo de Anulación *</label>
+                <input id="void-motivo" type="text" required maxlength="180" placeholder="Ej: Error de método de pago / devolución"
+                    class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 outline-none focus:border-red-500">
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="cerrarModalPos('modal-anular-venta')" class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold cursor-pointer">Cancelar</button>
+                <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-xl font-bold cursor-pointer">Confirmar Anulación</button>
+            </div>
+        </form>
+    </div>
+</div>
