@@ -1,0 +1,30 @@
+<section id="vista-equipo" class="hidden space-y-6 max-w-5xl mx-auto">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Equipo y Permisos por Rol</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Crea accesos individuales para veterinarios, peluqueros y recepción sin compartir tu clave principal.</p>
+        </div>
+        <button onclick="abrirModalUsuario()" class="btn-brand px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-2 cursor-pointer">
+            <i class="fa-solid fa-user-plus"></i> Nuevo Miembro
+        </button>
+    </div>
+
+    <div class="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[650px]">
+                <thead>
+                    <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                        <th class="p-4">Nombre & Correo</th>
+                        <th class="p-4">Rol</th>
+                        <th class="p-4">Reg. Prof. / Comisión</th>
+                        <th class="p-4">Estado</th>
+                        <th class="p-4 text-right">Control</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-equipo-body" class="divide-y divide-slate-100 text-sm">
+                    <tr><td colspan="5" class="p-8 text-center text-slate-400 text-xs">Cargando equipo...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

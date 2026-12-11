@@ -1,0 +1,161 @@
+<section id="vista-branding" class="hidden space-y-6 max-w-6xl mx-auto">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Estudio de Marca Blanca</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Personaliza tu logo, colores, fuentes y distribución del portal público <span id="lbl-slug-actual" class="font-mono font-bold text-brand"></span>.</p>
+        </div>
+        <button id="btn-guardar-branding" onclick="guardarConfiguracionTienda()" class="btn-brand px-5 py-2.5 rounded-xl text-xs font-bold shadow-md transition flex items-center gap-2 cursor-pointer">
+            <i class="fa-solid fa-floppy-disk"></i> Guardar Cambios en Vivo
+        </button>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div class="xl:col-span-7 space-y-5">
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-4">
+                <h3 class="font-extrabold text-sm text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-image text-brand"></i> 1. Logotipo de tu Negocio
+                </h3>
+                <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                    <div id="branding-logo-preview" class="w-20 h-20 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0 text-slate-400 text-2xl">
+                        <i class="fa-solid fa-paw"></i>
+                    </div>
+                    <div class="flex-1 space-y-2">
+                        <div class="flex flex-wrap gap-2">
+                            <label class="btn-brand px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-2">
+                                <i class="fa-solid fa-upload"></i> Subir Imagen (PNG/JPG/WebP)
+                                <input type="file" id="input-logo-file" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="procesarLogoWebP(this)">
+                            </label>
+                            <button type="button" onclick="quitarLogo()" class="bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-600 px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer">Quitar</button>
+                        </div>
+                        <p id="logo-size-info" class="text-[11px] text-slate-400">Compresión automática a WebP ultraligero (&lt;30 KB). SVG bloqueado por seguridad.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-4">
+                <h3 class="font-extrabold text-sm text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-droplet text-brand"></i> 2. Colores Corporativos
+                </h3>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="aplicarPaleta('#2563eb','#0f172a')" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 cursor-pointer">🔵 Azul Clínico</button>
+                    <button type="button" onclick="aplicarPaleta('#059669','#064e3b')" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer">🟢 Verde Natura</button>
+                    <button type="button" onclick="aplicarPaleta('#7c3aed','#3b0764')" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200 cursor-pointer">🟣 Morado Spa</button>
+                    <button type="button" onclick="aplicarPaleta('#ea580c','#431407')" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-orange-50 text-orange-700 border border-orange-200 cursor-pointer">🟠 Terracota Pet</button>
+                    <button type="button" onclick="aplicarPaleta('#e11d48','#4c0519')" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 cursor-pointer">🔴 Coral Boutique</button>
+                    <button type="button" onclick="aplicarPaleta('#18181b','#09090b')" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-800 border border-slate-300 cursor-pointer">⚫ Minimal Negro</button>
+                </div>
+                <div class="grid grid-cols-2 gap-4 pt-1">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Color Principal</label>
+                        <div class="flex items-center gap-2 border border-slate-200 rounded-xl p-1.5">
+                            <input type="color" id="b-color-primario" value="#2563eb" oninput="actualizarVistaPrevia()" class="w-9 h-8 rounded-lg cursor-pointer border-0">
+                            <span id="hex-primario" class="text-xs font-mono font-bold text-slate-600">#2563eb</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Color Secundario</label>
+                        <div class="flex items-center gap-2 border border-slate-200 rounded-xl p-1.5">
+                            <input type="color" id="b-color-secundario" value="#0f172a" oninput="actualizarVistaPrevia()" class="w-9 h-8 rounded-lg cursor-pointer border-0">
+                            <span id="hex-secundario" class="text-xs font-mono font-bold text-slate-600">#0f172a</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-5">
+                <h3 class="font-extrabold text-sm text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-layer-group text-brand"></i> 3. Fondo, Fuente y Distribución
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">Tema de Fondo</label>
+                        <select id="b-tema-fondo" onchange="actualizarVistaPrevia()" class="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-semibold outline-none bg-slate-50">
+                            <option value="claro">⚪ Blanco Puro (Clínico)</option>
+                            <option value="calido">🟡 Crema Cálido (Boutique)</option>
+                            <option value="oscuro">⚫ Modo Oscuro Elegante</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">Tipografía</label>
+                        <select id="b-fuente" onchange="actualizarVistaPrevia()" class="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-semibold outline-none bg-slate-50">
+                            <option value="moderna">Moderna (Plus Jakarta)</option>
+                            <option value="amigable">Amigable (Nunito)</option>
+                            <option value="clasica">Clásica (Merriweather)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-2">Distribución del Portal Público</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                        <label class="border-2 rounded-xl p-3 cursor-pointer transition has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/50 border-slate-200">
+                            <input type="radio" name="distribucion" value="boutique_tarjetas" onchange="actualizarVistaPrevia()" class="sr-only" checked>
+                            <div class="font-bold text-slate-800 mb-1">✨ Boutique Hero</div>
+                            <p class="text-[11px] text-slate-500">Portada con tu marca, tarjetas y chat IA.</p>
+                        </label>
+                        <label class="border-2 rounded-xl p-3 cursor-pointer transition has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/50 border-slate-200">
+                            <input type="radio" name="distribucion" value="chat_directo" onchange="actualizarVistaPrevia()" class="sr-only">
+                            <div class="font-bold text-slate-800 mb-1">💬 Chat Directo</div>
+                            <p class="text-[11px] text-slate-500">Asistente IA centrado y catálogo desplegable.</p>
+                        </label>
+                        <label class="border-2 rounded-xl p-3 cursor-pointer transition has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/50 border-slate-200">
+                            <input type="radio" name="distribucion" value="tienda_hibrida" onchange="actualizarVistaPrevia()" class="sr-only">
+                            <div class="font-bold text-slate-800 mb-1">🛍️ Tienda Híbrida</div>
+                            <p class="text-[11px] text-slate-500">Catálogo amplio + chat fijo lateral.</p>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Eslogan Corto</label>
+                        <input type="text" id="b-eslogan" maxlength="140" oninput="actualizarVistaPrevia()" placeholder="Cuidamos a tu mejor amigo..." class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Saludo Inicial del Chat</label>
+                        <input type="text" id="b-bienvenida" maxlength="220" oninput="actualizarVistaPrevia()" placeholder="¡Hola! 🐾 ¿En qué te ayudamos?" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-blue-500">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Celular de Vista Previa -->
+        <div class="xl:col-span-5 xl:sticky xl:top-6 flex flex-col items-center">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-1.5">
+                <i class="fa-solid fa-mobile-screen-button"></i> Vista Previa en Celular
+            </p>
+            <div class="w-[310px] rounded-[40px] bg-slate-900 p-3 shadow-2xl border-4 border-slate-800">
+                <div class="w-24 h-4 bg-slate-950 rounded-full mx-auto mb-2"></div>
+                <div id="phone-screen" class="rounded-[28px] overflow-hidden h-[540px] flex flex-col bg-slate-50 text-slate-800 transition-colors">
+                    <div id="prev-header" class="px-4 py-3 border-b flex items-center gap-2.5 bg-white">
+                        <div id="prev-logo" class="w-8 h-8 rounded-xl flex items-center justify-center text-white text-xs overflow-hidden shrink-0"><i class="fa-solid fa-paw"></i></div>
+                        <div class="min-w-0">
+                            <p id="prev-nombre" class="font-extrabold text-xs truncate">Tu Tienda</p>
+                            <p id="prev-eslogan" class="text-[10px] opacity-70 truncate">Eslogan</p>
+                        </div>
+                    </div>
+                    <div class="p-3.5 space-y-3 flex-1 overflow-y-auto">
+                        <div id="prev-hero" class="rounded-2xl p-3.5 text-white">
+                            <p class="text-[9px] uppercase font-bold opacity-80" id="prev-layout-tag">Boutique Hero</p>
+                            <p class="text-sm font-extrabold mt-0.5 leading-tight" id="prev-hero-title">Tu Tienda</p>
+                        </div>
+                        <div id="prev-chat-card" class="rounded-2xl border overflow-hidden shadow-xs bg-white">
+                            <div id="prev-chat-top" class="px-3 py-2 text-white text-[10px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-robot"></i> Asistente IA 24/7</div>
+                            <div class="p-2.5 space-y-2 text-[10px]">
+                                <div id="prev-welcome-msg" class="p-2 rounded-xl bg-slate-100 text-slate-700">¡Hola! 🐾</div>
+                                <div id="prev-user-msg" class="p-2 rounded-xl text-white ml-8 text-right">¿Cuánto cuesta un baño?</div>
+                            </div>
+                        </div>
+                        <div id="prev-service-card" class="rounded-2xl border p-3 bg-white flex items-center justify-between">
+                            <div>
+                                <p class="text-[11px] font-bold">Baño y Secado</p>
+                                <p class="text-[10px] opacity-65">60 min · IVA inc.</p>
+                            </div>
+                            <span id="prev-cta" class="text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">Agendar</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

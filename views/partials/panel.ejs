@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Gestión · MascotasIADev</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:wght@700;900&family=Nunito:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --brand-primary: #2563eb;
+            --brand-secondary: #0f172a;
+        }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .btn-brand { background-color: var(--brand-primary); color: #ffffff; }
+        .btn-brand:hover { filter: brightness(0.92); }
+        .text-brand { color: var(--brand-primary); }
+        .bg-brand-soft { background-color: color-mix(in srgb, var(--brand-primary) 11%, transparent); }
+        .border-brand { border-color: var(--brand-primary); }
+        .nav-active {
+            background-color: color-mix(in srgb, var(--brand-primary) 12%, transparent);
+            color: var(--brand-primary);
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- Contenedor de Toast -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[100] space-y-2 max-w-sm"></div>
+
+    <!-- Banner de cuenta suspendida -->
+    <div id="banner-suspendido" class="hidden bg-red-600 text-white px-4 py-2 text-center text-xs font-bold flex items-center justify-center gap-2 shrink-0">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span>SERVICIO SUSPENDIDO: Tu asistente IA está pausado temporalmente. Contacta a soporte para reactivarlo.</span>
+    </div>
+
+    <!-- Barra móvil superior -->
+    <header class="lg:hidden bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shrink-0 z-30">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <button onclick="toggleSidebar()" class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <span id="mobile-brand-name" class="font-extrabold text-sm text-slate-800 truncate">Cargando...</span>
+        </div>
+        <a id="mobile-portal-link" href="#" target="_blank" class="btn-brand text-[11px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+            <span>Mi Portal</span> <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
+        </a>
+    </header>
+
+    <div id="sidebar-overlay" onclick="toggleSidebar()" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-30 lg:hidden"></div>
+
+    <div class="flex flex-1 overflow-hidden relative">
+        <%- include('partials/sidebar') %>
+
+        <main class="flex-1 overflow-y-auto p-5 sm:p-8">
+            <%- include('partials/vista-resumen') %>
+            <%- include('partials/vista-catalogo') %>
+            <%- include('partials/vista-branding') %>
+            <%- include('partials/vista-crm') %>
+            <%- include('partials/vista-equipo') %>
+            <%- include('partials/vista-config') %>
+            <%- include('partials/vista-seguridad') %>
+        </main>
+    </div>
+
+    <%- include('partials/modales-panel') %>
+
+    <!-- Módulos JS desacoplados -->
+    <script src="/js/panel/core.js"></script>
+    <script src="/js/panel/catalogo.js"></script>
+    <script src="/js/panel/branding.js"></script>
+    <script src="/js/panel/seguridad.js"></script>
+    <script src="/js/simulador.js"></script>
+</body>
+</html>

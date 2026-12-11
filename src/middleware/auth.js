@@ -4,7 +4,11 @@ const User = require('../models/User');
 const COOKIE_NAME = 'mascotia_session';
 
 function getJwtSecret() {
-    return process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
+    const secret = process.env.JWT_SECRET;
+    if (!secret && process.env.NODE_ENV === 'production') {
+        throw new Error('JWT_SECRET es obligatorio en producción');
+    }
+    return secret || 'dev_jwt_secret_solo_local_no_produccion';
 }
 
 function signAuthToken(user) {
@@ -13,7 +17,7 @@ function signAuthToken(user) {
             userId: user._id.toString(),
             tenantId: user.tenantId || null,
             rol: user.rol,
-            nombre: user.nombre
+            tv: user.tokenVersion || 0
         },
         getJwtSecret(),
         { expiresIn: '12h' }
@@ -25,7 +29,7 @@ function setAuthCookie(res, token) {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
-        maxAge: 12 * 60 * 60 * 1000 // 12 horas
+        maxAge: 12 * 60 * 60 * 1000
     });
 }
 
@@ -37,9 +41,6 @@ function clearAuthCookie(res) {
     });
 }
 
-/**
- * Exige sesión válida y verifica que el usuario siga activo en MongoDB
- */
 async function requireAuth(req, res, next) {
     try {
         const token = req.cookies?.[COOKIE_NAME];
@@ -49,12 +50,18 @@ async function requireAuth(req, res, next) {
 
         const decoded = jwt.verify(token, getJwtSecret());
         const user = await User.findById(decoded.userId)
-            .select('_id tenantId nombre email rol activo registroProfesional')
+            .select('_id tenantId nombre email rol activo registroProfesional tokenVersion')
             .lean();
 
         if (!user || !user.activo) {
             clearAuthCookie(res);
             return res.status(401).json({ success: false, message: 'Cuenta inactiva o sesión revocada.' });
+        }
+
+        // Revocación instantánea si se cambió contraseña o se cerraron todas las sesiones
+        if ((decoded.tv || 0) !== (user.tokenVersion || 0)) {
+            clearAuthCookie(res);
+            return res.status(401).json({ success: false, message: 'Tu sesión fue cerrada por seguridad. Vuelve a ingresar.' });
         }
 
         req.user = user;
@@ -65,9 +72,6 @@ async function requireAuth(req, res, next) {
     }
 }
 
-/**
- * Valida roles permitidos (RBAC)
- */
 function requireRole(...rolesPermitidos) {
     return (req, res, next) => {
         if (!req.user) {
@@ -80,11 +84,6 @@ function requireRole(...rolesPermitidos) {
     };
 }
 
-/**
- * Aislamiento Multi-Tenant estricto:
- * - Usuarios de tienda SIEMPRE operan sobre su propio req.user.tenantId (ignora intentos de manipulación).
- * - Solo el 'superadmin' puede inspeccionar otra tienda pasando ?tenantId=... o :tenantId.
- */
 function resolveTenantScope(req, res, next) {
     if (!req.user) {
         return res.status(401).json({ success: false, message: 'No autenticado.' });
@@ -99,7 +98,6 @@ function resolveTenantScope(req, res, next) {
         return res.status(403).json({ success: false, message: 'Usuario sin negocio asignado.' });
     }
 
-    // Seguridad: si intenta acceder a un :tenantId distinto al suyo, se rechaza de inmediato
     if (req.params.tenantId && req.params.tenantId !== req.user.tenantId) {
         return res.status(403).json({ success: false, message: 'Acceso denegado a los datos de otro negocio.' });
     }

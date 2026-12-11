@@ -1,0 +1,50 @@
+<section id="vista-catalogo" class="hidden space-y-6 max-w-6xl mx-auto">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Catálogo 360° y Tiempos de IA</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Todo lo que guardes aquí se inyecta automáticamente a tu portal público y a tu recepcionista IA.</p>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+            <button onclick="cargarPlantillasBase()" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-wand-magic-sparkles text-purple-600"></i> Plantillas 1-Clic
+            </button>
+            <button onclick="abrirModalCatalogo()" class="btn-brand px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-plus"></i> Nuevo Servicio / Producto
+            </button>
+        </div>
+    </div>
+
+    <div class="bg-white border border-slate-200/80 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-1.5">
+            <button onclick="filtrarCatalogo('todos', this)" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-bold btn-brand cursor-pointer">Todos</button>
+            <button onclick="filtrarCatalogo('veterinaria', this)" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 cursor-pointer">🏥 Veterinaria</button>
+            <button onclick="filtrarCatalogo('spa', this)" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 cursor-pointer">✂️ Pet Spa</button>
+            <button onclick="filtrarCatalogo('shop', this)" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 cursor-pointer">🛍️ Pet Shop</button>
+            <button onclick="filtrarCatalogo('guarderia', this)" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 cursor-pointer">🏡 Guardería</button>
+        </div>
+        <div class="relative sm:w-64">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+            <input id="cat-search" type="text" oninput="renderizarCatalogo()" placeholder="Buscar por nombre o sinónimo..."
+                class="w-full border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-xs outline-none focus:border-blue-500">
+        </div>
+    </div>
+
+    <div class="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[780px]">
+                <thead>
+                    <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                        <th class="p-4">Servicio / Producto</th>
+                        <th class="p-4">Base & IVA</th>
+                        <th class="p-4">PVP Final (IA)</th>
+                        <th class="p-4">Duración / Stock</th>
+                        <th class="p-4 text-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-catalogo-body" class="divide-y divide-slate-100 text-sm">
+                    <tr><td colspan="5" class="p-8 text-center text-slate-400 text-xs">Cargando catálogo desde MongoDB...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

@@ -3,7 +3,9 @@ const helmet = require('helmet');
 const cors = require('cors');
 const { rateLimit } = require('express-rate-limit');
 
-// 1. CABECERAS HTTP SEGURAS (Helmet adaptado a Tailwind, FontAwesome, Fonts y Cloudinary)
+const IS_PROD = process.env.NODE_ENV === 'production';
+
+// 1. CABECERAS HTTP SEGURAS (Helmet)
 const helmetMiddleware = helmet({
     crossOriginEmbedderPolicy: false,
     contentSecurityPolicy: {
@@ -48,16 +50,15 @@ const helmetMiddleware = helmet({
     }
 });
 
-// 2. CORS RESTRICTIVO (Solo dominios autorizados)
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:10000,https://mascotasiadev.onrender.com')
+// 2. CORS RESTRICTIVO
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://localhost:10000,https://mascotasiadev.onrender.com')
     .split(',')
-    .map(o => o.trim())
+    .map(o => o.trim().replace(/\/$/, ''))
     .filter(Boolean);
 
 const corsMiddleware = cors({
     origin: (origin, callback) => {
-        // Permite peticiones del mismo servidor, apps móviles o webhooks sin header Origin
-        if (!origin || allowedOrigins.includes(origin)) {
+        if (!origin || allowedOrigins.includes(origin.replace(/\/$/, ''))) {
             return callback(null, true);
         }
         return callback(new Error('Origen bloqueado por política CORS'));
@@ -65,7 +66,27 @@ const corsMiddleware = cors({
     credentials: true
 });
 
-// 3. SANITIZADOR ANTI-INYECCIÓN NOSQL (100% compatible con Express 5)
+// 3. PROTECCIÓN ANTI-CSRF POR VERIFICACIÓN DE ORIGIN/REFERER EN ESCRITURAS
+function verifySameOrigin(req, res, next) {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+    if (req.path.startsWith('/whatsapp/webhook')) return next(); // Servidor de Meta
+
+    const origin = req.headers.origin ? req.headers.origin.replace(/\/$/, '') : '';
+    if (origin && !allowedOrigins.includes(origin)) {
+        return res.status(403).json({ success: false, message: 'Petición bloqueada (origen no autorizado).' });
+    }
+
+    if (!origin && req.headers.referer) {
+        const refOk = allowedOrigins.some(ao => req.headers.referer.startsWith(ao));
+        if (!refOk) {
+            return res.status(403).json({ success: false, message: 'Petición bloqueada (referer inválido).' });
+        }
+    }
+
+    next();
+}
+
+// 4. SANITIZADOR ANTI-INYECCIÓN NOSQL (Express 5 safe)
 function limpiarObjetoNoSQL(obj) {
     if (!obj || typeof obj !== 'object') return;
     if (Array.isArray(obj)) {
@@ -99,9 +120,9 @@ function noSqlSanitize(req, res, next) {
     next();
 }
 
-// 4. LÍMITES DE VELOCIDAD ANTI-BOTS Y ANTI-SPAM (RATE LIMITING)
+// 5. LÍMITES DE VELOCIDAD ANTI-BOTS
 const generalApiLimiter = rateLimit({
-    windowMs: 60 * 1000, // 1 minuto
+    windowMs: 60 * 1000,
     max: 120,
     standardHeaders: true,
     legacyHeaders: false,
@@ -109,44 +130,46 @@ const generalApiLimiter = rateLimit({
 });
 
 const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutos
+    windowMs: 15 * 60 * 1000,
     max: 10,
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, message: 'Demasiados intentos de acceso. Espera 15 minutos.' }
 });
 
-// Escudo directo contra bots que intentan quemar tu saldo de Gemini en /c/:slug
 const publicChatMinuteLimiter = rateLimit({
-    windowMs: 60 * 1000, // 1 minuto
-    max: 10,
+    windowMs: 60 * 1000,
+    max: 8,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { success: false, message: 'Estás enviando mensajes demasiado rápido. Espera unos segundos.' }
+    message: { success: false, message: 'Estás enviando mensajes muy rápido. Espera unos segundos.' }
 });
 
 const publicChatDailyLimiter = rateLimit({
-    windowMs: 24 * 60 * 60 * 1000, // 24 horas
-    max: 35,
+    windowMs: 24 * 60 * 60 * 1000,
+    max: 30,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { success: false, message: 'Límite diario de chat alcanzado. Escribe directamente al WhatsApp de la tienda.' }
+    message: { success: false, message: 'Límite diario de chat alcanzado. Escríbenos directo por WhatsApp.' }
 });
 
 const qrScanLimiter = rateLimit({
-    windowMs: 5 * 60 * 1000, // 5 minutos
+    windowMs: 5 * 60 * 1000,
     max: 20,
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, message: 'Demasiados escaneos desde esta conexión.' }
 });
 
-// 5. VERIFICACIÓN CRIPTOGRÁFICA DE WEBHOOK DE META (x-hub-signature-256)
+// 6. VERIFICACIÓN CRIPTOGRÁFICA DE WEBHOOK META (FAIL-CLOSED EN PRODUCCIÓN)
 function verifyMetaSignature(req, res, next) {
     const appSecret = process.env.META_APP_SECRET;
     if (!appSecret) {
-        // Si aún no configuras META_APP_SECRET en pruebas locales, avisa pero deja pasar
-        console.warn('⚠️ META_APP_SECRET no configurado. Actívalo en Render antes de conectar WhatsApp Cloud API.');
+        if (IS_PROD) {
+            console.error('🚨 META_APP_SECRET no configurado en producción. Webhook rechazado (Fail-Closed).');
+            return res.sendStatus(403);
+        }
+        console.warn('⚠️ META_APP_SECRET no configurado (solo permitido en desarrollo local).');
         return next();
     }
 
@@ -171,10 +194,10 @@ function verifyMetaSignature(req, res, next) {
     next();
 }
 
-// 6. VALIDACIÓN DE CLOUDFLARE TURNSTILE (Anti-Bot invisible para chat público)
+// 7. VALIDACIÓN DE CLOUDFLARE TURNSTILE (Anti-Bot invisible)
 async function verifyTurnstileToken(token, remoteIp) {
     const secret = process.env.TURNSTILE_SECRET_KEY;
-    if (!secret) return true; // Modo local sin Turnstile configurado todavía
+    if (!secret) return true; // Se activa automáticamente al configurar TURNSTILE_SECRET_KEY en Render
     if (!token) return false;
 
     try {
@@ -183,7 +206,7 @@ async function verifyTurnstileToken(token, remoteIp) {
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({
                 secret,
-                response: token,
+                response: String(token),
                 remoteip: remoteIp || ''
             })
         });
@@ -198,6 +221,7 @@ async function verifyTurnstileToken(token, remoteIp) {
 module.exports = {
     helmetMiddleware,
     corsMiddleware,
+    verifySameOrigin,
     noSqlSanitize,
     generalApiLimiter,
     authLimiter,

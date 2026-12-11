@@ -1,11 +1,13 @@
 /**
- * Herramientas de Agenda para Gemini (Function Calling Blindado + UTC-5)
+ * Herramientas de Agenda para Gemini (Function Calling Blindado + Anti-Sabotaje + UTC-5)
  */
 const CalendarEngineService = require('../services/CalendarEngine');
 const Appointment = require('../models/Appointment');
 const CatalogItem = require('../models/CatalogItem');
 const Tenant = require('../models/Tenant');
 const { escapeRegex } = require('../utils/crypto');
+
+const MAX_ACTIVE_APPOINTMENTS_PER_CLIENT = 2;
 
 const calendarToolsDefinition = [
     {
@@ -46,10 +48,7 @@ async function buscarItemCatalogo(tenantId, textoServicio) {
     return CatalogItem.findOne({
         tenantId,
         activo: true,
-        $or: [
-            { nombre: regex },
-            { sinonimos: regex }
-        ]
+        $or: [{ nombre: regex }, { sinonimos: regex }]
     }).lean();
 }
 
@@ -70,11 +69,7 @@ async function ejecutarHerramientaCalendario(nombreFuncion, args = {}, tenantId,
                 : CalendarEngineService.calcularDuracionMinutos('general', args.servicio_solicitado);
 
             const disponibles = await CalendarEngineService.consultarDisponibilidad(
-                tenantId,
-                args.fecha,
-                duracion,
-                apertura,
-                cierre
+                tenantId, args.fecha, duracion, apertura, cierre
             );
 
             if (disponibles.length === 0) {
@@ -95,6 +90,21 @@ async function ejecutarHerramientaCalendario(nombreFuncion, args = {}, tenantId,
                 return { estado: 'error_formato', mensaje: 'Fecha u hora con formato inválido.' };
             }
 
+            // Escudo Anti-Sabotaje: máximo 2 citas activas futuras por cliente/sesión
+            const citasActivas = await Appointment.countDocuments({
+                tenantId,
+                clienteTelefono: fromPhone,
+                estado: { $in: ['Pendiente', 'Confirmada'] },
+                fechaInicio: { $gte: new Date() }
+            });
+
+            if (citasActivas >= MAX_ACTIVE_APPOINTMENTS_PER_CLIENT) {
+                return {
+                    estado: 'limite_citas',
+                    mensaje: `Ya registras ${MAX_ACTIVE_APPOINTMENTS_PER_CLIENT} citas activas próximas. Para agendar más turnos o modificar uno existente, escríbenos directo por WhatsApp.`
+                };
+            }
+
             const item = await buscarItemCatalogo(tenantId, args.servicio);
             const duracion = item?.duracionMinutos
                 ? item.duracionMinutos
@@ -108,23 +118,22 @@ async function ejecutarHerramientaCalendario(nombreFuncion, args = {}, tenantId,
                 return { estado: 'hora_pasada', mensaje: 'No se puede agendar en una fecha u hora que ya pasó.' };
             }
 
-            // Doble verificación anti-choque justo antes de guardar
             const libre = await CalendarEngineService.verificarBloqueLibre(tenantId, fechaInicio, fechaFin);
             if (!libre) {
                 return { estado: 'ocupado', mensaje: 'Ese horario acaba de ocuparse. Por favor consulta otra hora disponible.' };
             }
 
-            const nombreCliente = String(args.nombre_dueno || args['nombre_dueño'] || 'Cliente').trim();
+            const nombreCliente = String(args.nombre_dueno || args['nombre_dueño'] || 'Cliente').trim().slice(0, 80);
             const nuevaCita = await Appointment.create({
                 tenantId,
                 clienteTelefono: fromPhone,
                 nombreCliente,
-                nombreMascota: String(args.nombre_mascota || 'Mascota').trim(),
-                servicio: item ? item.nombre : String(args.servicio).trim(),
+                nombreMascota: String(args.nombre_mascota || 'Mascota').trim().slice(0, 60),
+                servicio: item ? item.nombre : String(args.servicio).trim().slice(0, 100),
                 fechaInicio,
                 fechaFin,
                 estado: 'Confirmada',
-                notasIA: String(args.notas || '').trim()
+                notasIA: String(args.notas || '').trim().slice(0, 200)
             });
 
             const horaFinTxt = CalendarEngineService.formatearHoraLocal(fechaFin);

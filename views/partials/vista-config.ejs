@@ -1,0 +1,72 @@
+<section id="vista-config" class="hidden space-y-6 max-w-4xl mx-auto">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Datos del Local, Pagos y WhatsApp</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Los cambios en cuentas bancarias o API de Meta exigen confirmar tu contraseña por seguridad anti-fraude.</p>
+        </div>
+        <button onclick="guardarConfiguracionTienda()" class="btn-brand px-5 py-2.5 rounded-xl text-xs font-bold shadow-md transition flex items-center gap-2 cursor-pointer">
+            <i class="fa-solid fa-floppy-disk"></i> Guardar Configuración
+        </button>
+    </div>
+
+    <div class="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-5">
+        <h3 class="font-extrabold text-sm text-slate-800">Información Operativa y Medios de Pago</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div>
+                <label class="block font-bold text-slate-500 uppercase mb-1">Nombre Comercial</label>
+                <input id="cfg-nombre" type="text" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-blue-500">
+            </div>
+            <div>
+                <label class="block font-bold text-slate-500 uppercase mb-1">WhatsApp del Negocio (enlaces gratis)</label>
+                <input id="cfg-wapp" type="text" placeholder="Ej. 593987654321 o 573001234567" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-mono outline-none focus:border-blue-500">
+            </div>
+            <div>
+                <label class="block font-bold text-slate-500 uppercase mb-1">Ciudad</label>
+                <input id="cfg-ciudad" type="text" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-blue-500">
+            </div>
+            <div>
+                <label class="block font-bold text-slate-500 uppercase mb-1">Dirección Física</label>
+                <input id="cfg-direccion" type="text" placeholder="Av. Principal y Calle 2" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-blue-500">
+            </div>
+            <div>
+                <label class="block font-bold text-slate-500 uppercase mb-1">Hora Apertura (0-23)</label>
+                <input id="cfg-apertura" type="number" min="0" max="23" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none">
+            </div>
+            <div>
+                <label class="block font-bold text-slate-500 uppercase mb-1">Hora Cierre (1-24)</label>
+                <input id="cfg-cierre" type="number" min="1" max="24" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none">
+            </div>
+        </div>
+
+        <div class="text-xs">
+            <label class="block font-bold text-slate-500 uppercase mb-1">
+                <i class="fa-solid fa-lock text-amber-500 mr-1"></i> Cuentas Bancarias / Nequi / Transferencias (Protegido por clave)
+            </label>
+            <textarea id="cfg-bancos" rows="3" placeholder="Banco Pichincha Cta. #... o Nequi #..." class="w-full border border-slate-200 rounded-xl p-3 outline-none focus:border-blue-500"></textarea>
+        </div>
+    </div>
+
+    <div class="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-4">
+        <div class="flex items-start justify-between gap-4">
+            <div>
+                <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full">Opcional · Nivel Clínica</span>
+                <h3 class="font-extrabold text-sm text-slate-800 mt-1">API Propia de WhatsApp (Meta Cloud)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Token cifrado con AES-256-GCM. Incluye anti-flood por remitente y deduplicación automática.</p>
+            </div>
+            <label class="inline-flex items-center cursor-pointer shrink-0">
+                <input type="checkbox" id="cfg-usa-api" class="w-4 h-4 accent-emerald-600">
+                <span class="ml-2 text-xs font-bold text-slate-700">Activar</span>
+            </label>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div>
+                <label class="block font-bold text-slate-500 uppercase mb-1">Phone Number ID (Meta)</label>
+                <input id="cfg-meta-phone-id" type="text" placeholder="Ej. 1433813413148961" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-mono outline-none">
+            </div>
+            <div>
+                <label class="block font-bold text-slate-500 uppercase mb-1">Nuevo Token Permanente Meta</label>
+                <input id="cfg-meta-token" type="password" placeholder="Dejar vacío para conservar el actual" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-mono outline-none">
+            </div>
+        </div>
+    </div>
+</section>

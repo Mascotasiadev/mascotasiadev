@@ -3,11 +3,13 @@ const router = express.Router();
 const Tenant = require('../models/Tenant');
 const User = require('../models/User');
 const CatalogItem = require('../models/CatalogItem');
+const AuditLog = require('../models/AuditLog');
 const { requireAuth, requireRole, resolveTenantScope } = require('../middleware/auth');
 const { encryptText, slugify } = require('../utils/crypto');
+const { registrarAuditoria } = require('../utils/audit');
 
 async function generarSlugUnico(nombreBase) {
-    let base = slugify(nombreBase);
+    const base = slugify(nombreBase);
     let candidato = base;
     let contador = 2;
     while (await Tenant.exists({ slug: candidato })) {
@@ -17,9 +19,7 @@ async function generarSlugUnico(nombreBase) {
     return candidato;
 }
 
-// ==========================================================
-// 1. RUTA PÚBLICA SEGURA PARA EL PORTAL DE CLIENTES (/c/:slug)
-// ==========================================================
+// 1. PORTAL PÚBLICO SEGURO (/c/:slug)
 router.get('/public/:slug', async (req, res) => {
     try {
         const slug = String(req.params.slug || '').trim().toLowerCase();
@@ -55,6 +55,7 @@ router.get('/public/:slug', async (req, res) => {
                 branding: tenant.branding,
                 activo: tenant.activo,
                 iaDisponible,
+                turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || '',
                 catalogo
             }
         });
@@ -64,30 +65,37 @@ router.get('/public/:slug', async (req, res) => {
     }
 });
 
-// ==========================================================
-// 2. CONFIGURACIÓN PROPIA DE LA TIENDA LOGUEADA (MARCA BLANCA + IA)
-// ==========================================================
+// 2. CONFIGURACIÓN PROPIA DE LA TIENDA
 router.get('/me/config', requireAuth, resolveTenantScope, async (req, res) => {
     try {
-        if (!req.tenantId) {
-            return res.status(400).json({ success: false, message: 'Indica el tenantId.' });
-        }
+        if (!req.tenantId) return res.status(400).json({ success: false, message: 'Indica el tenantId.' });
         const tenant = await Tenant.findOne({ tenantId: req.tenantId }).lean();
-        if (!tenant) {
-            return res.status(404).json({ success: false, message: 'Negocio no encontrado.' });
-        }
+        if (!tenant) return res.status(404).json({ success: false, message: 'Negocio no encontrado.' });
         res.status(200).json({ success: true, data: tenant });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Error consultando configuración.' });
     }
 });
 
+// 3. BITÁCORA ANTI-FRAUDE DE LA TIENDA (Solo Admin de Tienda o SuperAdmin)
+router.get('/me/audit', requireAuth, requireRole('superadmin', 'admin_tienda'), resolveTenantScope, async (req, res) => {
+    try {
+        if (!req.tenantId) return res.status(400).json({ success: false, message: 'Falta tenantId.' });
+        const logs = await AuditLog.find({ tenantId: req.tenantId })
+            .sort({ createdAt: -1 })
+            .limit(60)
+            .lean();
+        res.status(200).json({ success: true, data: logs });
+    } catch (error) {
+        res.status(500).json({ success: false, message: 'Error consultando bitácora.' });
+    }
+});
+
+// 4. GUARDAR MARCA BLANCA Y CONFIGURACIÓN (CON RE-AUTENTICACIÓN PARA BANCOS / API)
 router.put('/me/config', requireAuth, requireRole('superadmin', 'admin_tienda'), resolveTenantScope, async (req, res) => {
     try {
         const tenant = await Tenant.findOne({ tenantId: req.tenantId });
-        if (!tenant) {
-            return res.status(404).json({ success: false, message: 'Negocio no encontrado.' });
-        }
+        if (!tenant) return res.status(404).json({ success: false, message: 'Negocio no encontrado.' });
 
         const {
             nombreNegocio,
@@ -98,8 +106,32 @@ router.put('/me/config', requireAuth, requireRole('superadmin', 'admin_tienda'),
             bancos,
             horario,
             branding,
-            whatsappApi
+            whatsappApi,
+            confirmPassword
         } = req.body;
+
+        // Detectar cambios críticos anti-fraude (cuentas bancarias o credenciales API Meta)
+        const cambiaBancos = bancos !== undefined && String(bancos).trim() !== String(tenant.bancos || '').trim();
+        const cambiaWappApi = Boolean(whatsappApi && (
+            (whatsappApi.usaApiPropia !== undefined && Boolean(whatsappApi.usaApiPropia) !== Boolean(tenant.whatsappApi?.usaApiPropia)) ||
+            (whatsappApi.phoneNumberId !== undefined && String(whatsappApi.phoneNumberId).trim() !== String(tenant.whatsappApi?.phoneNumberId || '').trim()) ||
+            (whatsappApi.tokenPlano && String(whatsappApi.tokenPlano).trim().length > 0)
+        ));
+
+        if ((cambiaBancos || cambiaWappApi) && req.user.rol !== 'superadmin') {
+            if (!confirmPassword) {
+                return res.status(403).json({
+                    success: false,
+                    requirePasswordConfirm: true,
+                    message: 'Por seguridad, confirma tu contraseña actual para modificar cuentas bancarias o la API de WhatsApp.'
+                });
+            }
+            const actor = await User.findById(req.user._id).select('+passwordHash');
+            if (!actor || !(await actor.compararPassword(confirmPassword))) {
+                await registrarAuditoria(req, { accion: 'SENSITIVE_CHANGE_DENIED', detalles: { cambiaBancos, cambiaWappApi } });
+                return res.status(401).json({ success: false, message: 'Contraseña de confirmación incorrecta.' });
+            }
+        }
 
         if (nombreNegocio) tenant.nombreNegocio = String(nombreNegocio).trim();
         if (ciudad !== undefined) tenant.ciudad = String(ciudad).trim();
@@ -114,7 +146,6 @@ router.put('/me/config', requireAuth, requireRole('superadmin', 'admin_tienda'),
             if (Array.isArray(horario.diasLaborales)) tenant.horario.diasLaborales = horario.diasLaborales;
         }
 
-        // Personalización visual: logo, colores, fondo, fuente y distribución
         if (branding && typeof branding === 'object') {
             const temasValidos = ['claro', 'calido', 'oscuro'];
             const fuentesValidas = ['moderna', 'amigable', 'clasica'];
@@ -123,8 +154,12 @@ router.put('/me/config', requireAuth, requireRole('superadmin', 'admin_tienda'),
 
             if (branding.logoUrl !== undefined) {
                 const url = String(branding.logoUrl).trim();
-                // Bloqueo de seguridad: impedir archivos SVG o URLs javascript:
-                if (!url || (url.startsWith('https://') && !url.toLowerCase().includes('.svg')) || url.startsWith('data:image/webp;base64,') || url.startsWith('data:image/png;base64,') || url.startsWith('data:image/jpeg;base64,')) {
+                const esSeguro = !url
+                    || (url.startsWith('https://') && !url.toLowerCase().includes('.svg'))
+                    || url.startsWith('data:image/webp;base64,')
+                    || url.startsWith('data:image/png;base64,')
+                    || url.startsWith('data:image/jpeg;base64,');
+                if (esSeguro && url.length <= 70000) {
                     tenant.branding.logoUrl = url;
                 }
             }
@@ -137,7 +172,6 @@ router.put('/me/config', requireAuth, requireRole('superadmin', 'admin_tienda'),
             if (branding.mensajeBienvenida !== undefined) tenant.branding.mensajeBienvenida = String(branding.mensajeBienvenida).trim().slice(0, 220);
         }
 
-        // Configuración híbrida de WhatsApp API propia (Token cifrado con AES-256-GCM)
         if (whatsappApi && typeof whatsappApi === 'object') {
             if (whatsappApi.usaApiPropia !== undefined) tenant.whatsappApi.usaApiPropia = Boolean(whatsappApi.usaApiPropia);
             if (whatsappApi.phoneNumberId !== undefined) tenant.whatsappApi.phoneNumberId = String(whatsappApi.phoneNumberId).trim();
@@ -147,6 +181,17 @@ router.put('/me/config', requireAuth, requireRole('superadmin', 'admin_tienda'),
         }
 
         await tenant.save();
+
+        if (cambiaBancos) {
+            await registrarAuditoria(req, { accion: 'BANCOS_UPDATED', detalles: { longitud: tenant.bancos.length } });
+        }
+        if (cambiaWappApi) {
+            await registrarAuditoria(req, {
+                accion: 'WHATSAPP_API_UPDATED',
+                detalles: { usaApiPropia: tenant.whatsappApi.usaApiPropia, phoneNumberId: tenant.whatsappApi.phoneNumberId }
+            });
+        }
+
         res.status(200).json({ success: true, message: 'Personalización y configuración guardadas.', data: tenant });
     } catch (error) {
         console.error('❌ Error guardando configuración:', error.message);
@@ -154,9 +199,7 @@ router.put('/me/config', requireAuth, requireRole('superadmin', 'admin_tienda'),
     }
 });
 
-// ==========================================================
-// 3. RUTAS EXCLUSIVAS DE SUPERADMIN HQ
-// ==========================================================
+// 5. RUTAS EXCLUSIVAS DE SUPERADMIN HQ
 router.get('/', requireAuth, requireRole('superadmin'), async (req, res) => {
     try {
         const tenants = await Tenant.find().sort({ fechaCreacion: -1 }).lean();
@@ -173,24 +216,14 @@ router.get('/', requireAuth, requireRole('superadmin'), async (req, res) => {
 router.post('/create', requireAuth, requireRole('superadmin'), async (req, res) => {
     try {
         const {
-            tenantId,
-            nombreNegocio,
-            pais,
-            ciudad,
-            telefonoWhatsAppPublico,
-            modulos,
-            erp,
-            adminNombre,
-            adminEmail,
-            adminPassword
+            tenantId, nombreNegocio, pais, ciudad, telefonoWhatsAppPublico,
+            modulos, erp, adminNombre, adminEmail, adminPassword
         } = req.body;
 
         if (!nombreNegocio || !tenantId) {
             return res.status(400).json({ success: false, message: 'Falta nombre del negocio o Tenant ID.' });
         }
-
-        const existe = await Tenant.findOne({ tenantId: String(tenantId).trim() });
-        if (existe) {
+        if (await Tenant.findOne({ tenantId: String(tenantId).trim() })) {
             return res.status(400).json({ success: false, message: 'Este Tenant ID ya está registrado.' });
         }
 
@@ -220,12 +253,10 @@ router.post('/create', requireAuth, requireRole('superadmin'), async (req, res) 
             activo: true
         });
 
-        // Opcional: crear de una vez el usuario Dueño (admin_tienda) para esa veterinaria
         let usuarioCreado = null;
         if (adminEmail && adminPassword && String(adminPassword).length >= 8) {
             const emailLimpio = String(adminEmail).trim().toLowerCase();
-            const existeUser = await User.findOne({ email: emailLimpio });
-            if (!existeUser) {
+            if (!(await User.findOne({ email: emailLimpio }))) {
                 const passwordHash = await User.hashPassword(adminPassword);
                 usuarioCreado = await User.create({
                     tenantId: nuevoTenant.tenantId,
@@ -237,6 +268,8 @@ router.post('/create', requireAuth, requireRole('superadmin'), async (req, res) 
                 });
             }
         }
+
+        await registrarAuditoria(req, { tenantId: nuevoTenant.tenantId, accion: 'TENANT_CREATED', detalles: { slug, pais: nuevoTenant.pais } });
 
         res.status(201).json({
             success: true,
@@ -254,9 +287,7 @@ router.put('/update/:tenantId', requireAuth, requireRole('superadmin'), async (r
     try {
         const { modulos, activo, erp, pais, recargaChats, reiniciarContadorIA } = req.body;
         const tenant = await Tenant.findOne({ tenantId: req.params.tenantId });
-        if (!tenant) {
-            return res.status(404).json({ success: false, message: 'Negocio no encontrado' });
-        }
+        if (!tenant) return res.status(404).json({ success: false, message: 'Negocio no encontrado' });
 
         if (modulos) tenant.modulos = { ...tenant.modulos.toObject(), ...modulos };
         if (activo !== undefined) tenant.activo = Boolean(activo);
@@ -275,20 +306,18 @@ router.put('/update/:tenantId', requireAuth, requireRole('superadmin'), async (r
         }
 
         await tenant.save();
+        await registrarAuditoria(req, { tenantId: tenant.tenantId, accion: 'TENANT_UPDATED_BY_HQ', detalles: { activo: tenant.activo, recargaChats: recargaChats || 0 } });
+
         res.status(200).json({ success: true, message: 'Actualizado correctamente', data: tenant });
     } catch (error) {
-        console.error('❌ Error al actualizar tenant:', error.message);
         res.status(500).json({ success: false, message: 'Error al actualizar' });
     }
 });
 
-// 4. OBTENER DETALLE DE UN TENANT (Aislado por sesión)
 router.get('/:tenantId', requireAuth, resolveTenantScope, async (req, res) => {
     try {
         const tenant = await Tenant.findOne({ tenantId: req.tenantId }).lean();
-        if (!tenant) {
-            return res.status(404).json({ success: false, message: 'Negocio no encontrado.' });
-        }
+        if (!tenant) return res.status(404).json({ success: false, message: 'Negocio no encontrado.' });
         res.status(200).json({ success: true, data: tenant });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Error interno del servidor' });

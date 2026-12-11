@@ -1,0 +1,99 @@
+<aside id="sidebar" class="fixed lg:static inset-y-0 left-0 w-72 bg-white border-r border-slate-200 flex flex-col justify-between z-40 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
+    <div class="flex-1 overflow-y-auto">
+        <div class="p-5 border-b border-slate-100">
+            <div class="flex items-center gap-3">
+                <div id="sidebar-logo-box" class="w-11 h-11 rounded-2xl btn-brand flex items-center justify-center text-white text-lg shadow-sm overflow-hidden shrink-0">
+                    <i class="fa-solid fa-paw"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h2 id="ui-nombre-negocio" class="font-extrabold text-slate-900 text-sm leading-tight truncate">Cargando...</h2>
+                    <span id="ui-estado-ia" class="text-[11px] text-emerald-600 font-semibold flex items-center mt-0.5">
+                        <span class="w-2 h-2 bg-emerald-500 rounded-full mr-1.5 animate-pulse"></span> IA Online
+                    </span>
+                </div>
+            </div>
+
+            <div id="badge-fiscal" class="mt-3.5 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2 text-[11px] flex justify-between items-center font-semibold text-slate-700">
+                <span>Cargando país...</span>
+            </div>
+
+            <!-- Medidor de consumo de IA -->
+            <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div class="flex justify-between items-center text-[11px] mb-1.5">
+                    <span class="font-bold text-slate-600 flex items-center gap-1.5">
+                        <i class="fa-solid fa-sparkles text-brand"></i> Chats IA (Mes)
+                    </span>
+                    <span id="ia-meter-text" class="font-extrabold text-slate-800">0 / 400</span>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                    <div id="ia-meter-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <p id="ia-meter-hint" class="text-[10px] text-slate-500 mt-1.5 leading-snug">
+                    Plan Emprendedor · Reinicio automático mensual.
+                </p>
+            </div>
+        </div>
+
+        <nav class="p-3.5 space-y-1 text-xs">
+            <p class="px-3 pt-1 pb-1.5 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Operación Diaria</p>
+
+            <button data-vista="vista-resumen" onclick="mostrarVista('vista-resumen', this)" class="nav-btn nav-active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition cursor-pointer">
+                <i class="fa-solid fa-sun w-4 text-center"></i>
+                <span>Tablero "Buenos Días"</span>
+            </button>
+
+            <button data-vista="vista-catalogo" onclick="mostrarVista('vista-catalogo', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                <i class="fa-solid fa-tags w-4 text-center"></i>
+                <span>Catálogo 360° y Tiempos</span>
+            </button>
+
+            <button data-vista="vista-crm" onclick="mostrarVista('vista-crm', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                <i class="fa-solid fa-users-viewfinder w-4 text-center"></i>
+                <span>CRM Prospectos (IA)</span>
+                <span id="badge-leads-count" class="ml-auto bg-brand-soft text-brand font-bold px-2 py-0.5 rounded-full text-[10px]">0</span>
+            </button>
+
+            <p class="px-3 pt-4 pb-1.5 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Personalización & Seguridad</p>
+
+            <button id="nav-branding" data-vista="vista-branding" onclick="mostrarVista('vista-branding', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                <i class="fa-solid fa-palette w-4 text-center"></i>
+                <span>Marca Blanca & Portal</span>
+            </button>
+
+            <button id="nav-equipo" data-vista="vista-equipo" onclick="mostrarVista('vista-equipo', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                <i class="fa-solid fa-users-gear w-4 text-center"></i>
+                <span>Equipo y Roles</span>
+            </button>
+
+            <button id="nav-whatsapp" data-vista="vista-config" onclick="mostrarVista('vista-config', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                <i class="fa-brands fa-whatsapp w-4 text-center text-emerald-600"></i>
+                <span>WhatsApp, Horarios & Pagos</span>
+            </button>
+
+            <button id="nav-seguridad" data-vista="vista-seguridad" onclick="mostrarVista('vista-seguridad', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                <i class="fa-solid fa-shield-halved w-4 text-center text-indigo-600"></i>
+                <span>Seguridad & Bitácora</span>
+            </button>
+
+            <div class="mt-4 pt-4 border-t border-slate-100 px-3">
+                <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Módulos Activos</p>
+                <div id="chips-modulos-activos" class="flex flex-wrap gap-1.5"></div>
+            </div>
+        </nav>
+    </div>
+
+    <div class="p-4 border-t border-slate-100 bg-slate-50/80 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+                <p id="ui-user-name" class="text-xs font-bold text-slate-800 truncate">Usuario</p>
+                <p id="ui-user-rol" class="text-[10px] text-slate-500 uppercase font-semibold tracking-wide">-</p>
+            </div>
+            <button onclick="cerrarSesion()" title="Cerrar Sesión" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-red-600 hover:border-red-200 flex items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-right-from-bracket text-xs"></i>
+            </button>
+        </div>
+        <a id="btn-volver-hq" href="/superadmin" class="hidden w-full text-center text-[11px] font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 py-1.5 rounded-lg transition block">
+            <i class="fa-solid fa-crown mr-1"></i> Volver a SuperAdmin HQ
+        </a>
+    </div>
+</aside>

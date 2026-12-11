@@ -20,7 +20,10 @@
         .btn-brand:hover { filter: brightness(0.92); }
         .text-brand { color: var(--brand-primary); }
         .border-brand { border-color: var(--brand-primary); }
-        .ring-brand:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 22%, transparent); border-color: var(--brand-primary); }
+        .ring-brand:focus {
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 22%, transparent);
+            border-color: var(--brand-primary);
+        }
         .bg-brand-soft { background-color: color-mix(in srgb, var(--brand-primary) 11%, transparent); }
     </style>
 </head>
@@ -43,9 +46,8 @@
         <p class="text-sm text-slate-500 mt-1 max-w-sm">Verifica que el enlace sea correcto o solicita el código QR actualizado a tu veterinaria o spa.</p>
     </div>
 
-    <!-- Contenido principal (inyectado según distribución elegida por el dueño) -->
+    <!-- Portal Marca Blanca -->
     <div id="app-portal" class="hidden min-h-screen flex flex-col">
-        <!-- Header Marca Blanca -->
         <header id="portal-header" class="sticky top-0 z-30 backdrop-blur-md border-b">
             <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
                 <div class="flex items-center gap-3.5 min-w-0">
@@ -75,7 +77,6 @@
         <!-- Contenedor adaptable a las 3 distribuciones -->
         <main id="portal-layout" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6"></main>
 
-        <!-- Pie discreto -->
         <footer class="py-5 text-center text-[11px] opacity-60 border-t mt-8">
             <span id="footer-info"></span> · Impulsado por MascotasIADev
         </footer>
@@ -85,6 +86,9 @@
         let tienda = null;
         let filtroModulo = 'todos';
         let busquedaCatalogo = '';
+        let turnstileToken = '';
+        let turnstileWidgetId = null;
+
         const slug = extraerSlug();
         const sessionKey = `mascotia_sid_${slug}`;
         let sessionId = localStorage.getItem(sessionKey);
@@ -129,7 +133,6 @@
             root.style.setProperty('--brand-primary', b.colorPrimario || '#2563eb');
             root.style.setProperty('--brand-secondary', b.colorSecundario || '#0f172a');
 
-            // Tipografías
             const mapaFuentes = {
                 moderna: { body: "'Plus Jakarta Sans', sans-serif", head: "'Plus Jakarta Sans', sans-serif" },
                 amigable: { body: "'Nunito', sans-serif", head: "'Nunito', sans-serif" },
@@ -139,7 +142,6 @@
             root.style.setProperty('--font-body', f.body);
             root.style.setProperty('--font-heading', f.head);
 
-            // Temas de fondo con contraste garantizado
             const body = document.getElementById('page-body');
             const header = document.getElementById('portal-header');
             const tema = b.temaFondo || 'claro';
@@ -155,7 +157,6 @@
                 header.className = 'sticky top-0 z-30 backdrop-blur-md bg-white/90 border-b border-slate-200';
             }
 
-            // Logo y textos
             document.title = `${tienda.nombreNegocio} · Citas y Atención`;
             document.getElementById('brand-name').textContent = tienda.nombreNegocio;
             document.getElementById('brand-slogan').textContent = b.eslogan || tienda.ciudad || '';
@@ -198,6 +199,7 @@
         function htmlCajaChat(altura = 'h-[540px]') {
             const bienvenida = escapeHtml(tienda.branding?.mensajeBienvenida || '¡Hola! 🐾 ¿En qué podemos ayudarte hoy con tu mascota?');
             const wappDirecto = construirEnlaceWhatsApp(`Hola ${tienda.nombreNegocio}, quisiera agendar una cita para mi mascota 🐾`);
+            const esOscuro = tienda.branding?.temaFondo === 'oscuro';
 
             return `
                 <section class="${claseTarjeta()} rounded-3xl shadow-lg overflow-hidden flex flex-col ${altura}">
@@ -228,12 +230,13 @@
                         </div>
                     </div>
 
-                    <div id="chat-footer" class="p-3.5 border-t ${tienda.branding?.temaFondo === 'oscuro' ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'}">
+                    <div id="chat-footer" class="p-3.5 border-t ${esOscuro ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'}">
                         ${tienda.iaDisponible ? `
+                            <div id="turnstile-container" class="mb-2 flex justify-center"></div>
                             <form id="form-chat" onsubmit="enviarMensajePublico(event)" class="flex gap-2">
                                 <input id="chat-input" type="text" maxlength="400" autocomplete="off"
                                     placeholder="Pregunta precios o pide tu cita..."
-                                    class="flex-1 rounded-xl border px-3.5 py-2.5 text-sm outline-none ring-brand ${tienda.branding?.temaFondo === 'oscuro' ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-800'}">
+                                    class="flex-1 rounded-xl border px-3.5 py-2.5 text-sm outline-none ring-brand ${esOscuro ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-800'}">
                                 <button id="chat-send-btn" type="submit" class="btn-brand px-4 py-2.5 rounded-xl font-bold text-sm shadow-sm transition cursor-pointer shrink-0">
                                     <i class="fa-solid fa-paper-plane"></i>
                                 </button>
@@ -254,6 +257,7 @@
         }
 
         function htmlCatalogo(cols = 'grid-cols-1 sm:grid-cols-2') {
+            const esOscuro = tienda.branding?.temaFondo === 'oscuro';
             return `
                 <section class="space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -266,7 +270,7 @@
                         <div class="relative sm:w-56">
                             <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs opacity-50"></i>
                             <input type="text" oninput="filtrarTextoCatalogo(this.value)" placeholder="Buscar servicio..."
-                                class="w-full rounded-xl border pl-8 pr-3 py-1.5 text-xs outline-none ring-brand ${tienda.branding?.temaFondo === 'oscuro' ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-800'}">
+                                class="w-full rounded-xl border pl-8 pr-3 py-1.5 text-xs outline-none ring-brand ${esOscuro ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-800'}">
                         </div>
                     </div>
 
@@ -279,7 +283,8 @@
             const grid = document.getElementById('grid-catalogo');
             if (!grid) return;
 
-            const items = (tienda.catalogo || []).filter(item => {
+            const todos = tienda.catalogo || [];
+            const items = todos.filter(item => {
                 const okMod = filtroModulo === 'todos' || item.modulo === filtroModulo;
                 const okTxt = !busquedaCatalogo || `${item.nombre} ${item.descripcionCorta || ''}`.toLowerCase().includes(busquedaCatalogo);
                 return okMod && okTxt;
@@ -304,21 +309,21 @@
             };
 
             grid.innerHTML = items.map(item => {
+                const idxReal = todos.indexOf(item);
                 const pvp = formatearPrecio(item.precio, item.impuestoAplicable);
-                const nombreEsc = escapeHtml(item.nombre);
                 const wappItem = construirEnlaceWhatsApp(`Hola ${tienda.nombreNegocio}, me interesa: ${item.nombre} (${pvp})`);
                 return `
                     <article class="${claseTarjeta()} rounded-2xl p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
                         <div>
                             <div class="flex items-center justify-between gap-2 mb-1.5">
                                 <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand-soft text-brand">
-                                    ${badgesModulo[item.modulo] || item.modulo}
+                                    ${badgesModulo[item.modulo] || escapeHtml(item.modulo)}
                                 </span>
                                 ${item.requiereCita ? `<span class="text-[11px] opacity-65 font-mono"><i class="fa-regular fa-clock mr-1"></i>${item.duracionMinutos} min</span>` : '<span class="text-[11px] opacity-65">Venta directa</span>'}
                             </div>
-                            <h3 class="font-bold text-sm leading-snug">${nombreEsc}</h3>
+                            <h3 class="font-bold text-sm leading-snug">${escapeHtml(item.nombre)}</h3>
                             ${item.descripcionCorta ? `<p class="text-xs opacity-75 mt-1 leading-relaxed">${escapeHtml(item.descripcionCorta)}</p>` : ''}
-                            ${item.requisitosPrevios ? `<p class="text-[11px] text-amber-600 dark:text-amber-400 mt-2 bg-amber-500/10 px-2.5 py-1.5 rounded-lg"><i class="fa-solid fa-circle-info mr-1"></i>${escapeHtml(item.requisitosPrevios)}</p>` : ''}
+                            ${item.requisitosPrevios ? `<p class="text-[11px] text-amber-600 mt-2 bg-amber-500/10 px-2.5 py-1.5 rounded-lg"><i class="fa-solid fa-circle-info mr-1"></i>${escapeHtml(item.requisitosPrevios)}</p>` : ''}
                         </div>
 
                         <div class="pt-3 border-t ${tienda.branding?.temaFondo === 'oscuro' ? 'border-slate-800' : 'border-slate-100'} flex items-center justify-between gap-2">
@@ -327,7 +332,7 @@
                                 <p class="text-[10px] opacity-60">${item.impuestoAplicable ? 'IVA incluido' : 'Exento 0% IVA'}</p>
                             </div>
                             <div class="flex items-center gap-1.5">
-                                <button onclick="consultarServicioEnChat('${nombreEsc.replace(/'/g, '')}')"
+                                <button onclick="consultarServicioPorIndice(${idxReal})"
                                     class="btn-brand px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">
                                     ${item.requiereCita ? 'Agendar' : 'Consultar'}
                                 </button>
@@ -344,7 +349,6 @@
             const dist = tienda.branding?.distribucion || 'boutique_tarjetas';
 
             if (dist === 'chat_directo') {
-                // Distribución 1: Concierge Conversacional Centrado
                 layout.innerHTML = `
                     <div class="max-w-2xl mx-auto space-y-6">
                         ${htmlCajaChat('h-[580px]')}
@@ -358,7 +362,6 @@
                     </div>
                 `;
             } else if (dist === 'tienda_hibrida') {
-                // Distribución 3: Catálogo amplio a la izquierda + Chat fijo a la derecha
                 layout.innerHTML = `
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                         <div class="lg:col-span-7 space-y-5">
@@ -376,7 +379,6 @@
                     </div>
                 `;
             } else {
-                // Distribución 2 (Defecto): Boutique con Hero + Tarjetas visuales + Chat destacado
                 layout.innerHTML = `
                     <div class="space-y-8">
                         <div class="rounded-3xl p-6 sm:p-8 btn-brand shadow-lg relative overflow-hidden">
@@ -413,11 +415,9 @@
         function cambiarFiltroModulo(mod) {
             filtroModulo = mod;
             document.querySelectorAll('.tab-mod').forEach(btn => {
-                if (btn.dataset.mod === mod) {
-                    btn.className = 'tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold btn-brand cursor-pointer';
-                } else {
-                    btn.className = 'tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold bg-brand-soft text-brand cursor-pointer';
-                }
+                btn.className = btn.dataset.mod === mod
+                    ? 'tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold btn-brand cursor-pointer'
+                    : 'tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold bg-brand-soft text-brand cursor-pointer';
             });
             renderizarItemsCatalogo();
         }
@@ -427,14 +427,16 @@
             renderizarItemsCatalogo();
         }
 
-        function consultarServicioEnChat(nombreServicio) {
+        function consultarServicioPorIndice(idx) {
+            const item = tienda?.catalogo?.[idx];
+            if (!item) return;
             const input = document.getElementById('chat-input');
             if (!input) {
-                const url = construirEnlaceWhatsApp(`Hola, me gustaría agendar o consultar sobre: ${nombreServicio}`);
+                const url = construirEnlaceWhatsApp(`Hola, me gustaría agendar o consultar sobre: ${item.nombre}`);
                 if (url) window.open(url, '_blank', 'noopener,noreferrer');
                 return;
             }
-            input.value = `Hola, quiero información y horarios para: ${nombreServicio}`;
+            input.value = `Hola, quiero información y horarios para: ${item.nombre}`;
             input.focus();
             input.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
@@ -457,12 +459,45 @@
             box.scrollTop = box.scrollHeight;
         }
 
+        function montarTurnstile() {
+            if (!tienda?.turnstileSiteKey) return;
+            const container = document.getElementById('turnstile-container');
+            if (!container) return;
+
+            const renderizar = () => {
+                if (!window.turnstile) return;
+                turnstileWidgetId = window.turnstile.render(container, {
+                    sitekey: tienda.turnstileSiteKey,
+                    theme: tienda.branding?.temaFondo === 'oscuro' ? 'dark' : 'light',
+                    size: 'compact',
+                    callback: (token) => { turnstileToken = token; },
+                    'expired-callback': () => { turnstileToken = ''; }
+                });
+            };
+
+            if (window.turnstile) {
+                renderizar();
+            } else {
+                const script = document.createElement('script');
+                script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+                script.async = true;
+                script.defer = true;
+                script.onload = renderizar;
+                document.head.appendChild(script);
+            }
+        }
+
         async function enviarMensajePublico(e) {
             e.preventDefault();
             const input = document.getElementById('chat-input');
             const btn = document.getElementById('chat-send-btn');
             const texto = input.value.trim();
             if (!texto) return;
+
+            if (tienda.turnstileSiteKey && !turnstileToken) {
+                agregarBurbuja('Completando verificación de seguridad anti-bot. Intenta enviar en un segundo.', false);
+                return;
+            }
 
             agregarBurbuja(texto, true);
             input.value = '';
@@ -481,7 +516,7 @@
                 const res = await fetch(`/api/whatsapp/public-chat/${encodeURIComponent(slug)}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ text: texto, sessionId })
+                    body: JSON.stringify({ text: texto, sessionId, turnstileToken })
                 });
                 const data = await res.json();
                 loadingEl.remove();
@@ -496,6 +531,10 @@
                 agregarBurbuja('Error temporal de conexión. Intenta nuevamente o escríbenos por WhatsApp.', false);
             } finally {
                 btn.disabled = false;
+                if (window.turnstile && turnstileWidgetId !== null) {
+                    turnstileToken = '';
+                    window.turnstile.reset(turnstileWidgetId);
+                }
                 input.focus();
             }
         }
@@ -514,6 +553,7 @@
                 tienda = json.data;
                 aplicarBranding(tienda.branding);
                 montarDistribucion();
+                montarTurnstile();
 
                 document.getElementById('estado-carga').classList.add('hidden');
                 document.getElementById('app-portal').classList.remove('hidden');

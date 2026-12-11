@@ -5,7 +5,7 @@ const UserSchema = new mongoose.Schema({
     tenantId: {
         type: String,
         index: true,
-        default: null // null únicamente para 'superadmin'
+        default: null
     },
     nombre: {
         type: String,
@@ -24,7 +24,7 @@ const UserSchema = new mongoose.Schema({
     passwordHash: {
         type: String,
         required: true,
-        select: false // Nunca se devuelve por defecto en consultas
+        select: false
     },
     rol: {
         type: String,
@@ -34,17 +34,22 @@ const UserSchema = new mongoose.Schema({
     registroProfesional: {
         type: String,
         trim: true,
-        default: '' // Para recetas y certificados médicos de veterinarios
+        default: ''
     },
     comisionPorcentaje: {
         type: Number,
         default: 0,
         min: 0,
-        max: 100 // Para liquidación automática de groomers/peluqueros
+        max: 100
     },
     activo: {
         type: Boolean,
         default: true
+    },
+    // Al incrementar tokenVersion se revocan de inmediato TODAS las sesiones abiertas
+    tokenVersion: {
+        type: Number,
+        default: 0
     },
     intentosFallidos: {
         type: Number,
@@ -76,7 +81,7 @@ UserSchema.methods.estaBloqueado = function () {
 UserSchema.methods.registrarIntentoFallido = async function () {
     this.intentosFallidos = (this.intentosFallidos || 0) + 1;
     if (this.intentosFallidos >= 5) {
-        this.bloqueadoHasta = new Date(Date.now() + 15 * 60 * 1000); // 15 min de bloqueo
+        this.bloqueadoHasta = new Date(Date.now() + 15 * 60 * 1000);
         this.intentosFallidos = 0;
     }
     await this.save();

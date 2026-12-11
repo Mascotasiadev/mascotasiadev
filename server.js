@@ -4,9 +4,20 @@ const mongoose = require('mongoose');
 const cookieParser = require('cookie-parser');
 const path = require('path');
 
+// 0. VALIDACIÓN FAIL-CLOSED EN PRODUCCIÓN (Evita arrancar con secretos débiles)
+if (process.env.NODE_ENV === 'production') {
+    const obligatorias = ['MONGO_URI', 'JWT_SECRET', 'ENCRYPTION_KEY', 'GEMINI_API_KEY', 'META_VERIFY_TOKEN'];
+    const faltantes = obligatorias.filter(k => !process.env[k] || process.env[k].trim().length < 8);
+    if (faltantes.length > 0) {
+        console.error('🚨 ARRANQUE DETENIDO (Fail-Closed). Faltan variables seguras en Render:', faltantes.join(', '));
+        process.exit(1);
+    }
+}
+
 const {
     helmetMiddleware,
     corsMiddleware,
+    verifySameOrigin,
     noSqlSanitize,
     generalApiLimiter
 } = require('./src/middleware/security');
@@ -24,15 +35,15 @@ const { slugify } = require('./src/utils/crypto');
 const app = express();
 const PORT = process.env.PORT || 10000;
 
-// 1. CONFIGURACIÓN DE PROXY (Vital para que el Rate Limit funcione por IP real en Render/Cloudflare)
 app.set('trust proxy', 1);
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
 
-// 2. ESCUDO PERIMETRAL DE SEGURIDAD
+// 1. ESCUDO PERIMETRAL
 app.use(helmetMiddleware);
 app.use(corsMiddleware);
 app.use(cookieParser());
 
-// Límite de 100KB para frenar ataques de memoria + captura rawBody solo para firmar Webhooks de Meta
 app.use(express.json({
     limit: '100kb',
     verify: (req, res, buf) => {
@@ -44,29 +55,29 @@ app.use(express.json({
 
 app.use(noSqlSanitize);
 
-// Log limpio (sin imprimir jamás contraseñas, tokens ni cuerpos POST)
 app.use((req, res, next) => {
     console.log(`📡 [${req.method}] ${req.path}`);
     next();
 });
 
-// 3. ARCHIVOS ESTÁTICOS DEL FRONTEND
+// 2. ESTÁTICOS Y RUTAS DE PANTALLAS
 app.use(express.static(path.join(__dirname, 'public')));
 
-// 4. RUTAS DE LA API BLINDADAS
+app.get('/', (req, res) => res.redirect('/login'));
+app.get('/login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'login.html')));
+app.get('/superadmin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'superadmin.html')));
+app.get('/panel', (req, res) => res.render('panel'));
+app.get('/c/:slug', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tienda.html')));
+
+// 3. API BLINDADA (Rate Limit + Anti-CSRF)
 app.use('/api', generalApiLimiter);
+app.use('/api', verifySameOrigin);
 app.use('/api/auth', authRoutes);
 app.use('/api/tenants', tenantRoutes);
 app.use('/api/catalog', catalogRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
 
-// 5. RUTAS PÚBLICAS DE SALUD Y PRIVACIDAD
-app.get('/', (req, res) => res.redirect('/login'));
-app.get('/login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'login.html')));
-app.get('/superadmin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'superadmin.html')));
-app.get('/panel', (req, res) => res.sendFile(path.join(__dirname, 'public', 'app-cliente.html')));
-app.get('/c/:slug', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tienda.html')));
 app.get('/api/health', (req, res) => {
     res.status(200).json({ status: 'ok', service: 'MascotasIADev', timestamp: new Date().toISOString() });
 });
@@ -81,7 +92,6 @@ app.get('/privacidad', (req, res) => {
     `);
 });
 
-// 6. MANEJO GLOBAL DE ERRORES (Nunca expone stack traces al cliente)
 app.use((err, req, res, next) => {
     console.error('🚨 Error no controlado:', err.message);
     if (err.message && err.message.includes('CORS')) {
@@ -90,9 +100,8 @@ app.use((err, req, res, next) => {
     res.status(500).json({ success: false, message: 'Error interno del servidor.' });
 });
 
-// 7. CONEXIÓN A MONGODB ATLAS + SEMILLA SEGURA INICIAL
+// 4. SEMILLA SEGURA INICIAL
 async function inicializarDatosBase() {
-    // A. Asegurar SuperAdmin inicial desde .env
     const superEmail = (process.env.SUPERADMIN_EMAIL || 'superadmin@mascotasia.demo').trim().toLowerCase();
     const superPass = process.env.SUPERADMIN_PASSWORD || 'SuperAdmin#2026!';
 
@@ -110,7 +119,6 @@ async function inicializarDatosBase() {
         console.log(`👑 SuperAdmin inicial creado: ${superEmail}`);
     }
 
-    // B. Asegurar Tenant Demo actualizado con slug y marca blanca
     const demoTenantId = process.env.WHATSAPP_PHONE_ID || '1433813413148961';
     let demoTenant = await Tenant.findOne({ tenantId: demoTenantId });
     if (!demoTenant) {
@@ -126,17 +134,14 @@ async function inicializarDatosBase() {
             erp: 'Excel / CSV Manual',
             activo: true
         });
-        console.log('🐾 Tenant demo creado con marca blanca y slug: /c/clinica-spa-huellitas');
+        console.log('🐾 Tenant demo creado: /c/clinica-spa-huellitas');
     } else if (!demoTenant.slug) {
         demoTenant.slug = slugify(demoTenant.nombreNegocio);
         await demoTenant.save();
-        console.log(`🔧 Slug asignado al tenant existente: /c/${demoTenant.slug}`);
     }
 
-    // C. Asegurar usuario dueño de prueba para entrar al panel de tienda
     const demoAdminEmail = 'admin@huellitas.demo';
-    const existeDemoAdmin = await User.findOne({ email: demoAdminEmail });
-    if (!existeDemoAdmin) {
+    if (!(await User.findOne({ email: demoAdminEmail }))) {
         const passwordHash = await User.hashPassword('Huellitas#2026');
         await User.create({
             tenantId: demoTenant.tenantId,
@@ -146,7 +151,7 @@ async function inicializarDatosBase() {
             rol: 'admin_tienda',
             activo: true
         });
-        console.log(`🏪 Admin demo de tienda creado: ${demoAdminEmail} / Huellitas#2026`);
+        console.log(`🏪 Admin demo creado: ${demoAdminEmail}`);
     }
 }
 
@@ -156,7 +161,7 @@ mongoose.connect(process.env.MONGO_URI)
         await inicializarDatosBase();
 
         app.listen(PORT, () => {
-            console.log(`🚀 MascotasIADev blindado corriendo en http://localhost:${PORT}`);
+            console.log(`🚀 MascotasIADev blindado (v2.5) corriendo en http://localhost:${PORT}`);
         });
     })
     .catch(err => {
