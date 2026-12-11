@@ -4,7 +4,7 @@ const mongoose = require('mongoose');
 const cookieParser = require('cookie-parser');
 const path = require('path');
 
-// 0. VALIDACIÓN FAIL-CLOSED EN PRODUCCIÓN (Evita arrancar con secretos débiles)
+// 0. VALIDACIÓN FAIL-CLOSED EN PRODUCCIÓN
 if (process.env.NODE_ENV === 'production') {
     const obligatorias = ['MONGO_URI', 'JWT_SECRET', 'ENCRYPTION_KEY', 'GEMINI_API_KEY', 'META_VERIFY_TOKEN'];
     const faltantes = obligatorias.filter(k => !process.env[k] || process.env[k].trim().length < 8);
@@ -27,6 +27,8 @@ const tenantRoutes = require('./src/routes/tenantRoutes');
 const catalogRoutes = require('./src/routes/catalogRoutes');
 const dashboardRoutes = require('./src/routes/dashboardRoutes');
 const whatsappRoutes = require('./src/routes/whatsappRoutes');
+const petRoutes = require('./src/routes/petRoutes');
+const spaRoutes = require('./src/routes/spaRoutes');
 
 const Tenant = require('./src/models/Tenant');
 const User = require('./src/models/User');
@@ -44,8 +46,9 @@ app.use(helmetMiddleware);
 app.use(corsMiddleware);
 app.use(cookieParser());
 
+// 150kb permite fotos WebP comprimidas y firmas digitales táctiles sin abrir DoS
 app.use(express.json({
-    limit: '100kb',
+    limit: '150kb',
     verify: (req, res, buf) => {
         if (req.originalUrl && req.originalUrl.startsWith('/api/whatsapp/webhook')) {
             req.rawBody = buf;
@@ -68,6 +71,7 @@ app.get('/login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'log
 app.get('/superadmin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'superadmin.html')));
 app.get('/panel', (req, res) => res.render('panel'));
 app.get('/c/:slug', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tienda.html')));
+app.get('/p/:codigo', (req, res) => res.sendFile(path.join(__dirname, 'public', 'placa-qr.html')));
 
 // 3. API BLINDADA (Rate Limit + Anti-CSRF)
 app.use('/api', generalApiLimiter);
@@ -77,6 +81,8 @@ app.use('/api/tenants', tenantRoutes);
 app.use('/api/catalog', catalogRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
+app.use('/api/pets', petRoutes);
+app.use('/api/spa', spaRoutes);
 
 app.get('/api/health', (req, res) => {
     res.status(200).json({ status: 'ok', service: 'MascotasIADev', timestamp: new Date().toISOString() });
@@ -161,7 +167,7 @@ mongoose.connect(process.env.MONGO_URI)
         await inicializarDatosBase();
 
         app.listen(PORT, () => {
-            console.log(`🚀 MascotasIADev blindado (v2.5) corriendo en http://localhost:${PORT}`);
+            console.log(`🚀 MascotasIADev blindado (v3.0) corriendo en http://localhost:${PORT}`);
         });
     })
     .catch(err => {

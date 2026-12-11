@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Placa Inteligente QR · MascotasIADev</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --brand-primary: #2563eb; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .btn-brand { background-color: var(--brand-primary); color: #ffffff; }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800 py-6 px-4">
+
+    <div id="qr-loading" class="min-h-[80vh] flex flex-col items-center justify-center text-center">
+        <div class="w-12 h-12 rounded-2xl bg-blue-600/10 text-blue-600 flex items-center justify-center text-2xl mb-3">
+            <i class="fa-solid fa-paw fa-bounce"></i>
+        </div>
+        <p class="text-sm font-semibold text-slate-500">Leyendo placa inteligente...</p>
+    </div>
+
+    <div id="qr-error" class="hidden min-h-[80vh] flex flex-col items-center justify-center text-center max-w-sm mx-auto">
+        <div class="w-16 h-16 rounded-3xl bg-red-100 text-red-600 flex items-center justify-center text-2xl mb-4">
+            <i class="fa-solid fa-qrcode"></i>
+        </div>
+        <h1 class="text-xl font-extrabold text-slate-800">Placa no encontrada</h1>
+        <p class="text-sm text-slate-500 mt-1">Verifica el código QR o contacta a la veterinaria emisora.</p>
+    </div>
+
+    <main id="qr-card" class="hidden max-w-md mx-auto space-y-4">
+        <!-- Banner de emergencia (Solo visible en Modo Perdido) -->
+        <div id="banner-perdido" class="hidden bg-red-600 text-white rounded-3xl p-5 shadow-lg space-y-2">
+            <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider">
+                <span class="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
+                <span>Mascota Reportada como Perdida</span>
+            </div>
+            <p id="txt-alerta-perdido" class="text-sm font-semibold leading-relaxed"></p>
+            <p id="txt-recompensa" class="hidden inline-block bg-white/20 px-3 py-1 rounded-full text-xs font-extrabold"></p>
+        </div>
+
+        <!-- Ficha principal -->
+        <section class="bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden">
+            <div class="btn-brand px-6 py-5 text-center relative">
+                <div id="pet-avatar" class="w-24 h-24 rounded-3xl bg-white/20 border-4 border-white mx-auto flex items-center justify-center text-4xl shadow-md overflow-hidden">
+                    <i class="fa-solid fa-dog"></i>
+                </div>
+                <h1 id="pet-nombre" class="text-2xl font-extrabold mt-3 leading-tight"></h1>
+                <p id="pet-sub" class="text-xs text-white/90 mt-0.5"></p>
+                <span id="pet-codigo" class="inline-block mt-2 text-[11px] font-mono font-bold bg-black/20 px-3 py-0.5 rounded-full"></span>
+            </div>
+
+            <div class="p-6 space-y-5">
+                <!-- Alertas médicas importantes -->
+                <div id="box-medico" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-1.5 text-xs">
+                    <p class="font-extrabold text-amber-800 flex items-center gap-1.5">
+                        <i class="fa-solid fa-kit-medical"></i> Información Médica Vital
+                    </p>
+                    <p id="txt-alergias" class="text-amber-900"></p>
+                    <p id="txt-condiciones" class="text-amber-900"></p>
+                </div>
+
+                <!-- Reportar ubicación GPS en 1 toque -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <p class="text-xs font-extrabold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-location-crosshairs text-red-500"></i> ¿Encontraste a esta mascota?
+                    </p>
+                    <p class="text-[11px] text-slate-500 leading-relaxed">
+                        Envía tu ubicación GPS exacta para alertar de inmediato a su familia y a su veterinaria.
+                    </p>
+
+                    <div class="grid grid-cols-1 gap-2 text-xs">
+                        <input id="finder-phone" type="tel" maxlength="25" placeholder="Tu teléfono (opcional, para agradecerte)"
+                            class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 outline-none focus:border-blue-500">
+                        <input id="finder-note" type="text" maxlength="160" placeholder="Nota rápida (ej: está segura frente al parque...)"
+                            class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 outline-none focus:border-blue-500">
+                    </div>
+
+                    <button id="btn-gps" onclick="enviarUbicacionGPS()"
+                        class="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold py-3 rounded-xl text-xs shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-location-dot"></i> Enviar mi Ubicación GPS Ahora
+                    </button>
+
+                    <div id="gps-feedback" class="hidden text-xs rounded-xl p-3 font-semibold"></div>
+                </div>
+
+                <!-- Botones de contacto directo -->
+                <div id="box-contactos" class="space-y-2.5"></div>
+            </div>
+        </section>
+
+        <!-- Respaldo de la clínica -->
+        <footer id="box-clinica" class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between gap-3 shadow-xs">
+            <div class="flex items-center gap-3 min-w-0">
+                <div id="cli-logo" class="w-10 h-10 rounded-xl btn-brand flex items-center justify-center text-white overflow-hidden shrink-0">
+                    <i class="fa-solid fa-hospital"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-[10px] uppercase font-bold text-slate-400">Veterinaria Emisora</p>
+                    <p id="cli-nombre" class="text-xs font-extrabold text-slate-800 truncate"></p>
+                    <p id="cli-ciudad" class="text-[11px] text-slate-500 truncate"></p>
+                </div>
+            </div>
+            <a id="cli-portal" href="#" class="text-xs font-bold text-blue-600 hover:underline shrink-0">Ver Portal ↗</a>
+        </footer>
+    </main>
+
+    <script>
+        let ficha = null;
+        const codigo = extraerCodigo();
+
+        function extraerCodigo() {
+            const match = window.location.pathname.match(/\/p\/([^/?#]+)/i);
+            return match ? decodeURIComponent(match[1]).toUpperCase() : '';
+        }
+
+        function escapeHtml(str = '') {
+            return String(str)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function limpiarTel(t = '') {
+            return String(t).replace(/\D/g, '');
+        }
+
+        async function cargarPlaca() {
+            if (!codigo) return mostrarError();
+            try {
+                const res = await fetch(`/api/pets/public/qr/${encodeURIComponent(codigo)}`);
+                const json = await res.json();
+                if (!res.ok || !json.success) return mostrarError();
+
+                ficha = json.data;
+                pintarFicha();
+            } catch (_) {
+                mostrarError();
+            }
+        }
+
+        function mostrarError() {
+            document.getElementById('qr-loading').classList.add('hidden');
+            document.getElementById('qr-error').classList.remove('hidden');
+        }
+
+        function pintarFicha() {
+            const c = ficha.clinica;
+            if (c?.colorPrimario) {
+                document.documentElement.style.setProperty('--brand-primary', c.colorPrimario);
+            }
+
+            document.title = `${ficha.nombre} · Placa QR`;
+            document.getElementById('pet-nombre').textContent = ficha.nombre;
+            document.getElementById('pet-sub').textContent = `${ficha.especie.toUpperCase()} · ${ficha.raza}${ficha.color ? ' · ' + ficha.color : ''}`;
+            document.getElementById('pet-codigo').textContent = `ID: ${ficha.qrCode}`;
+
+            if (ficha.fotoUrl) {
+                document.getElementById('pet-avatar').innerHTML = `<img src="${escapeHtml(ficha.fotoUrl)}" alt="${escapeHtml(ficha.nombre)}" class="w-full h-full object-cover">`;
+            }
+
+            // Alerta Modo Perdido
+            if (ficha.modoPerdido?.activo) {
+                document.getElementById('banner-perdido').classList.remove('hidden');
+                document.getElementById('txt-alerta-perdido').textContent =
+                    ficha.modoPerdido.mensajeAlerta || `¡Ayuda! ${ficha.nombre} se extravió. Por favor contáctanos o envía tu ubicación GPS.`;
+                if (ficha.modoPerdido.recompensa) {
+                    const r = document.getElementById('txt-recompensa');
+                    r.textContent = `🎁 Recompensa: ${ficha.modoPerdido.recompensa}`;
+                    r.classList.remove('hidden');
+                }
+            }
+
+            // Alergias / Condiciones
+            if (ficha.alergias || ficha.condicionesMedicas) {
+                document.getElementById('box-medico').classList.remove('hidden');
+                document.getElementById('txt-alergias').textContent = ficha.alergias ? `⚠️ Alergias: ${ficha.alergias}` : '';
+                document.getElementById('txt-condiciones').textContent = ficha.condicionesMedicas ? `🩺 Condición: ${ficha.condicionesMedicas}` : '';
+            }
+
+            // Botones de contacto (respetando privacidad si no está perdido)
+            const box = document.getElementById('box-contactos');
+            let botones = '';
+
+            if (ficha.contactoDueno?.telefono) {
+                const tel = limpiarTel(ficha.contactoDueno.telefono);
+                const msg = encodeURIComponent(`¡Hola ${ficha.contactoDueno.nombre}! Acabo de escanear la placa QR de ${ficha.nombre} (${ficha.qrCode}) y estoy con la mascota.`);
+                botones += `
+                    <a href="https://wa.me/${tel}?text=${msg}" target="_blank" rel="noopener noreferrer"
+                        class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-xl text-xs shadow-sm flex items-center justify-center gap-2 transition">
+                        <i class="fa-brands fa-whatsapp text-base"></i> Avisar al Dueño (${escapeHtml(ficha.contactoDueno.nombre)})
+                    </a>
+                    <a href="tel:+${tel}" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition">
+                        <i class="fa-solid fa-phone"></i> Llamar al Dueño
+                    </a>
+                `;
+            }
+
+            if (c?.telefonoWhatsAppPublico) {
+                const telCli = limpiarTel(c.telefonoWhatsAppPublico);
+                const msgCli = encodeURIComponent(`Hola ${c.nombreNegocio}, acabo de escanear la placa QR ${ficha.qrCode} de ${ficha.nombre}.`);
+                botones += `
+                    <a href="https://wa.me/${telCli}?text=${msgCli}" target="_blank" rel="noopener noreferrer"
+                        class="w-full btn-brand font-bold py-3 rounded-xl text-xs shadow-sm flex items-center justify-center gap-2 transition">
+                        <i class="fa-brands fa-whatsapp text-base"></i> Contactar a ${escapeHtml(c.nombreNegocio)}
+                    </a>
+                `;
+            }
+            box.innerHTML = botones;
+
+            // Pie de clínica
+            if (c) {
+                document.getElementById('cli-nombre').textContent = c.nombreNegocio;
+                document.getElementById('cli-ciudad').textContent = c.ciudad || c.direccion || '';
+                document.getElementById('cli-portal').href = `/c/${encodeURIComponent(c.slug)}`;
+                if (c.logoUrl) {
+                    document.getElementById('cli-logo').innerHTML = `<img src="${escapeHtml(c.logoUrl)}" class="w-full h-full object-cover bg-white" alt="Logo">`;
+                }
+            }
+
+            document.getElementById('qr-loading').classList.add('hidden');
+            document.getElementById('qr-card').classList.remove('hidden');
+        }
+
+        function mostrarFeedback(texto, ok = true, mapsUrl = '') {
+            const box = document.getElementById('gps-feedback');
+            box.className = ok
+                ? 'text-xs rounded-xl p-3 font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800 space-y-2'
+                : 'text-xs rounded-xl p-3 font-semibold bg-amber-50 border border-amber-200 text-amber-800';
+            box.innerHTML = `<p>${escapeHtml(texto)}</p>`;
+
+            if (ok && mapsUrl) {
+                const telDestino = limpiarTel(ficha.contactoDueno?.telefono || ficha.clinica?.telefonoWhatsAppPublico || '');
+                if (telDestino) {
+                    const waText = encodeURIComponent(`¡Hola! Escaneé la placa QR de ${ficha.nombre} (${ficha.qrCode}). Aquí está mi ubicación GPS exacta: ${mapsUrl}`);
+                    box.innerHTML += `
+                        <a href="https://wa.me/${telDestino}?text=${waText}" target="_blank" rel="noopener noreferrer"
+                            class="inline-flex items-center justify-center gap-1.5 w-full bg-emerald-600 text-white py-2 rounded-lg font-bold text-xs">
+                            <i class="fa-brands fa-whatsapp"></i> Enviar también este enlace GPS por WhatsApp
+                        </a>
+                    `;
+                }
+            }
+            box.classList.remove('hidden');
+        }
+
+        async function enviarReporte(lat, lng) {
+            const btn = document.getElementById('btn-gps');
+            try {
+                const res = await fetch(`/api/pets/public/qr/${encodeURIComponent(codigo)}/report-location`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        lat,
+                        lng,
+                        telefono: document.getElementById('finder-phone').value.trim(),
+                        nota: document.getElementById('finder-note').value.trim()
+                    })
+                });
+                const json = await res.json();
+                if (res.ok && json.success) {
+                    mostrarFeedback('✅ ¡Alerta y ubicación enviadas a la clínica y al dueño!', true, json.mapsUrl);
+                } else {
+                    mostrarFeedback(json.message || 'No se pudo enviar el aviso.', false);
+                }
+            } catch (_) {
+                mostrarFeedback('Error de conexión. Usa el botón de WhatsApp abajo.', false);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-location-dot"></i> Enviar mi Ubicación GPS Ahora';
+            }
+        }
+
+        function enviarUbicacionGPS() {
+            const btn = document.getElementById('btn-gps');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Obteniendo GPS...';
+
+            if (!navigator.geolocation) {
+                enviarReporte(null, null);
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => enviarReporte(pos.coords.latitude, pos.coords.longitude),
+                () => {
+                    const tel = document.getElementById('finder-phone').value.trim();
+                    const nota = document.getElementById('finder-note').value.trim();
+                    if (tel || nota) {
+                        enviarReporte(null, null);
+                    } else {
+                        btn.disabled = false;
+                        btn.innerHTML = '<i class="fa-solid fa-location-dot"></i> Enviar mi Ubicación GPS Ahora';
+                        mostrarFeedback('Permiso de GPS denegado. Escribe tu teléfono o nota arriba y vuelve a pulsar, o usa WhatsApp.', false);
+                    }
+                },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+        }
+
+        cargarPlaca();
+    </script>
+</body>
+</html>

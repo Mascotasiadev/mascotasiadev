@@ -6,6 +6,8 @@ window.PanelState = {
     currentTenant: null,
     currentTenantId: new URLSearchParams(window.location.search).get('tenantId') || '',
     catalogItems: [],
+    pets: [],
+    spaTickets: [],
     logoBase64Temporal: '',
     pendingConfigPayload: null
 };
@@ -62,9 +64,9 @@ function mostrarVista(idVista, btn) {
         btn.classList.remove('text-slate-600');
     }
 
-    if (idVista === 'vista-seguridad' && typeof cargarAuditoria === 'function') {
-        cargarAuditoria();
-    }
+    if (idVista === 'vista-seguridad' && typeof cargarAuditoria === 'function') cargarAuditoria();
+    if (idVista === 'vista-mascotas' && typeof cargarMascotas === 'function') cargarMascotas();
+    if (idVista === 'vista-spa' && typeof cargarSpa === 'function') cargarSpa();
 
     if (window.innerWidth < 1024) {
         document.getElementById('sidebar')?.classList.add('-translate-x-full');
@@ -215,9 +217,9 @@ async function cargarLeads() {
             const fecha = new Date(l.createdAt).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
             const esUrg = String(l.status || '').includes('URGENCIA');
             const telLimpio = String(l.phoneNumber || '').replace(/\D/g, '');
-            const btnWapp = telLimpio.length >= 9 && !String(l.phoneNumber).startsWith('web_')
+            const btnWapp = telLimpio.length >= 9 && !String(l.phoneNumber).startsWith('web_') && !String(l.phoneNumber).startsWith('qr_')
                 ? `<a href="https://wa.me/${telLimpio}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg"><i class="fa-brands fa-whatsapp"></i> Escribir</a>`
-                : `<span class="text-[11px] text-slate-400">Chat web</span>`;
+                : `<span class="text-[11px] text-slate-400">Alerta web / QR</span>`;
 
             return `
                 <tr class="hover:bg-slate-50">
@@ -292,6 +294,8 @@ async function inicializarApp() {
 
         await Promise.all([
             cargarResumen(),
+            typeof cargarMascotas === 'function' ? cargarMascotas() : Promise.resolve(),
+            typeof cargarSpa === 'function' ? cargarSpa() : Promise.resolve(),
             typeof cargarCatalogo === 'function' ? cargarCatalogo() : Promise.resolve(),
             cargarLeads(),
             esAdmin && typeof cargarEquipo === 'function' ? cargarEquipo() : Promise.resolve(),

@@ -1,0 +1,88 @@
+<section id="vista-spa" class="hidden space-y-6 max-w-6xl mx-auto">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Monitor Pet Spa en Vivo</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Controla tiempos de baño y corte, mueve etapas en 1 clic y avisa al dueño por WhatsApp al terminar.</p>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+            <button onclick="cargarSpa()" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-rotate"></i> Refrescar
+            </button>
+            <button onclick="abrirModalNuevoSpa()" class="btn-brand px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-shower"></i> Registrar Ingreso Spa
+            </button>
+        </div>
+    </div>
+
+    <!-- Resumen rápido del día -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between">
+            <div>
+                <p class="text-[10px] font-extrabold text-slate-400 uppercase">En Espera</p>
+                <p id="spa-kpi-espera" class="text-2xl font-extrabold text-slate-800 mt-0.5">0</p>
+            </div>
+            <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-regular fa-hourglass-half"></i></div>
+        </div>
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between">
+            <div>
+                <p class="text-[10px] font-extrabold text-slate-400 uppercase">Baño / Corte</p>
+                <p id="spa-kpi-proceso" class="text-2xl font-extrabold text-purple-600 mt-0.5">0</p>
+            </div>
+            <div class="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><i class="fa-solid fa-scissors"></i></div>
+        </div>
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between">
+            <div>
+                <p class="text-[10px] font-extrabold text-slate-400 uppercase">Listos p/ Recoger</p>
+                <p id="spa-kpi-listo" class="text-2xl font-extrabold text-emerald-600 mt-0.5">0</p>
+            </div>
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-bell"></i></div>
+        </div>
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between">
+            <div>
+                <p class="text-[10px] font-extrabold text-slate-400 uppercase">Entregados Hoy</p>
+                <p id="spa-kpi-entregado" class="text-2xl font-extrabold text-blue-600 mt-0.5">0</p>
+            </div>
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><i class="fa-solid fa-circle-check"></i></div>
+        </div>
+    </div>
+
+    <!-- Tablero Kanban 4 etapas -->
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+        <div class="bg-slate-100/80 border border-slate-200 rounded-2xl p-3.5 space-y-3">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600 flex items-center justify-between px-1">
+                <span>⏳ 1. En Espera</span>
+            </h3>
+            <div id="spa-col-espera" class="space-y-3 min-h-[120px]"></div>
+        </div>
+
+        <div class="bg-sky-50/70 border border-sky-200/80 rounded-2xl p-3.5 space-y-3">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-sky-700 flex items-center justify-between px-1">
+                <span>🫧 2. En Baño</span>
+            </h3>
+            <div id="spa-col-bano" class="space-y-3 min-h-[120px]"></div>
+        </div>
+
+        <div class="bg-purple-50/70 border border-purple-200/80 rounded-2xl p-3.5 space-y-3">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-purple-700 flex items-center justify-between px-1">
+                <span>✂️ 3. Secado y Corte</span>
+            </h3>
+            <div id="spa-col-secado_corte" class="space-y-3 min-h-[120px]"></div>
+        </div>
+
+        <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3.5 space-y-3">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 flex items-center justify-between px-1">
+                <span>✨ 4. Listo p/ Recoger</span>
+            </h3>
+            <div id="spa-col-listo" class="space-y-3 min-h-[120px]"></div>
+        </div>
+    </div>
+
+    <!-- Entregados hoy -->
+    <details class="bg-white border border-slate-200/80 rounded-2xl p-4">
+        <summary class="text-xs font-extrabold text-slate-600 cursor-pointer flex items-center justify-between">
+            <span><i class="fa-solid fa-check-double text-emerald-600 mr-2"></i>Ver entregas completadas hoy</span>
+            <i class="fa-solid fa-chevron-down text-slate-400"></i>
+        </summary>
+        <div id="spa-lista-entregados" class="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"></div>
+    </details>
+</section>

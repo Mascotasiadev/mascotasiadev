@@ -27,16 +27,13 @@
 </head>
 <body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
 
-    <!-- Contenedor de Toast -->
     <div id="toast-container" class="fixed top-4 right-4 z-[100] space-y-2 max-w-sm"></div>
 
-    <!-- Banner de cuenta suspendida -->
     <div id="banner-suspendido" class="hidden bg-red-600 text-white px-4 py-2 text-center text-xs font-bold flex items-center justify-center gap-2 shrink-0">
         <i class="fa-solid fa-triangle-exclamation"></i>
         <span>SERVICIO SUSPENDIDO: Tu asistente IA está pausado temporalmente. Contacta a soporte para reactivarlo.</span>
     </div>
 
-    <!-- Barra móvil superior -->
     <header class="lg:hidden bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shrink-0 z-30">
         <div class="flex items-center gap-2.5 min-w-0">
             <button onclick="toggleSidebar()" class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
@@ -56,6 +53,8 @@
 
         <main class="flex-1 overflow-y-auto p-5 sm:p-8">
             <%- include('partials/vista-resumen') %>
+            <%- include('partials/vista-mascotas') %>
+            <%- include('partials/vista-spa') %>
             <%- include('partials/vista-catalogo') %>
             <%- include('partials/vista-branding') %>
             <%- include('partials/vista-crm') %>
@@ -66,12 +65,15 @@
     </div>
 
     <%- include('partials/modales-panel') %>
+    <%- include('partials/modales-clinica') %>
 
     <!-- Módulos JS desacoplados -->
     <script src="/js/panel/core.js"></script>
     <script src="/js/panel/catalogo.js"></script>
     <script src="/js/panel/branding.js"></script>
     <script src="/js/panel/seguridad.js"></script>
+    <script src="/js/panel/mascotas.js"></script>
+    <script src="/js/panel/spa.js"></script>
     <script src="/js/simulador.js"></script>
 </body>
 </html>
