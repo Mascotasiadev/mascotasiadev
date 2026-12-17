@@ -99,6 +99,7 @@ function pintarDatosTenant() {
     if (!t) return;
     const b = t.branding || {};
     const esCO = t.pais === 'CO';
+    const cobraIva = t.fiscal?.responsableIva !== false;
 
     document.documentElement.style.setProperty('--brand-primary', b.colorPrimario || '#2563eb');
     document.documentElement.style.setProperty('--brand-secondary', b.colorSecundario || '#0f172a');
@@ -122,9 +123,10 @@ function pintarDatosTenant() {
         document.getElementById('ui-estado-ia').innerHTML = '<span class="w-2 h-2 bg-red-500 rounded-full mr-1.5"></span> <span class="text-red-600">IA Pausada</span>';
     }
 
+    const ivaLabel = cobraIva ? (esCO ? 'IVA 19%' : 'IVA 15%') : 'Exento 0%';
     document.getElementById('badge-fiscal').innerHTML = esCO
-        ? '<span>🇨🇴 DIAN Colombia</span><span class="text-brand font-extrabold">COP · IVA 19%</span>'
-        : '<span>🇪🇨 SRI Ecuador</span><span class="text-brand font-extrabold">USD · IVA 15%</span>';
+        ? `<span>🇨🇴 DIAN Colombia</span><span class="text-brand font-extrabold">COP · ${ivaLabel}</span>`
+        : `<span>🇪🇨 SRI Ecuador</span><span class="text-brand font-extrabold">USD · ${ivaLabel}</span>`;
 
     const usadas = t.iaControl?.conversacionesUsadas || 0;
     const limite = (t.iaControl?.limiteMensual || 400) + (t.iaControl?.recargasExtra || 0);
@@ -258,6 +260,11 @@ async function inicializarApp() {
         }
 
         const user = dataMe.user;
+        if (user.mustChangePassword) {
+            window.location.href = '/login';
+            return;
+        }
+
         window.PanelState.currentUser = user;
         document.getElementById('ui-user-name').textContent = user.nombre;
         document.getElementById('ui-user-rol').textContent = user.rol.replace('_', ' ');
@@ -310,4 +317,9 @@ async function inicializarApp() {
     }
 }
 
-document.addEventListener('DOMContentLoaded', inicializarApp);
+document.addEventListener('DOMContentLoaded', () => {
+    inicializarApp();
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+});

@@ -10,6 +10,11 @@ const tenantSchema = new mongoose.Schema({
     telefonoWhatsAppPublico: { type: String, default: '', trim: true }, // Número normal para enlaces wa.me ($0 costo)
     emailContacto: { type: String, default: '', trim: true },
 
+    // Configuración fiscal por negocio (true = cobra IVA según catálogo; false = negocio exento / RIMPE Popular)
+    fiscal: {
+        responsableIva: { type: Boolean, default: true }
+    },
+
     // Medios de pago configurables por cada tienda
     bancos: {
         type: String,
@@ -32,7 +37,7 @@ const tenantSchema = new mongoose.Schema({
         domicilios: { type: Boolean, default: false }
     },
 
-    // Personalización de Marca Blanca para el panel, recetas y portal /c/:slug
+    // Personalización de Marca Blanca para el panel, recetas, PWA y portal /c/:slug
     branding: {
         logoUrl: { type: String, default: '' },
         logoPublicId: { type: String, default: '' },
@@ -47,6 +52,43 @@ const tenantSchema = new mongoose.Schema({
         },
         eslogan: { type: String, default: 'Cuidamos a tu mejor amigo como parte de nuestra familia', maxlength: 140 },
         mensajeBienvenida: { type: String, default: '¡Hola! 🐾 ¿En qué podemos ayudarte hoy con tu mascota?', maxlength: 220 }
+    },
+
+    // Motor de Mensajería Híbrido (WhatsApp Express $0 por defecto + Cloud API opcional)
+    mensajeria: {
+        modo: { type: String, enum: ['express', 'cloud_api'], default: 'express' },
+        plantillas: {
+            bienvenida_carnet: {
+                type: String,
+                maxlength: 400,
+                default: '¡Hola {dueno}! 🐾 Aquí tienes el Carnet Digital privado de {mascota} en {clinica}: {link_carnet}'
+            },
+            recordatorio_cita: {
+                type: String,
+                maxlength: 400,
+                default: 'Hola {dueno} 👋 Te recordamos la cita de {mascota} en {clinica} el {fecha} ({servicio}). ¡Te esperamos!'
+            },
+            recordatorio_vacuna: {
+                type: String,
+                maxlength: 400,
+                default: 'Hola {dueno} 💉 A {mascota} le corresponde pronto su refuerzo de {vacuna} ({fecha}). Agenda en {clinica}: {link_portal}'
+            },
+            spa_listo: {
+                type: String,
+                maxlength: 400,
+                default: '¡Hola {dueno}! ✨🐾 {mascota} ya está limpiecito/a, perfumado/a y listo/a para recoger en {clinica}.'
+            },
+            cliente_inactivo: {
+                type: String,
+                maxlength: 400,
+                default: '¡Hola {dueno}! 🐾 En {clinica} extrañamos a {mascota}. Cuando gustes pasar por baño o chequeo, agenda aquí: {link_portal}'
+            },
+            promocion: {
+                type: String,
+                maxlength: 400,
+                default: 'Hola {dueno} 🎉 Tenemos una promoción especial para {mascota} esta semana en {clinica}. Consulta aquí: {link_portal}'
+            }
+        }
     },
 
     // Plan y Facturación SaaS ($11.99 USD EC / $39.900 COP CO)

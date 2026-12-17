@@ -303,16 +303,15 @@ router.post('/sales', requireAuth, requireRole('superadmin', 'admin_tienda', 're
             return res.status(400).json({ success: false, message: 'Agrega al menos 1 ítem válido al carrito (máximo 40).' });
         }
 
-        const tenant = await Tenant.findOne({ tenantId: req.tenantId }).select('pais').lean();
+        const tenant = await Tenant.findOne({ tenantId: req.tenantId }).select('pais fiscal').lean();
         const esCO = tenant?.pais === 'CO';
-        const tasaIvaPais = esCO ? 19 : 15;
+        const responsableIva = tenant?.fiscal?.responsableIva !== false;
+        const tasaIvaPais = responsableIva ? (esCO ? 19 : 15) : 0;
         const moneda = esCO ? 'COP' : 'USD';
 
-        // Tope de descuento según rol (recepcion hasta 50%, admin hasta 100%)
         const maxDesc = ['superadmin', 'admin_tienda'].includes(req.user.rol) ? 100 : 50;
         const descuentoPorcentaje = Math.max(0, Math.min(maxDesc, Number(req.body.descuentoPorcentaje) || 0));
 
-        // Cargar todos los CatalogItems y Users involucrados de una sola vez
         const itemIds = [...new Set(rawItems.map(i => String(i.catalogItemId || '')).filter(id => mongoose.Types.ObjectId.isValid(id)))];
         const profIds = [...new Set(rawItems.map(i => String(i.profesionalId || '')).filter(id => mongoose.Types.ObjectId.isValid(id)))];
 
@@ -329,7 +328,6 @@ router.post('/sales', requireAuth, requireRole('superadmin', 'admin_tienda', 're
         const itemsProcesados = [];
         const docsModificados = new Set();
 
-        // Validar y descontar en memoria primero (evita descuentos parciales si una línea falla)
         for (const reqItem of rawItems) {
             const cat = mapCatalogo.get(String(reqItem.catalogItemId || ''));
             if (!cat) {
@@ -356,7 +354,6 @@ router.post('/sales', requireAuth, requireRole('superadmin', 'admin_tienda', 're
                     return res.status(400).json({ success: false, message: `Configura el "Precio x Kilo" de "${cat.nombre}" en Catálogo 360°.` });
                 }
 
-                // Auto-apertura de bultos cerrados si no alcanzan los gramos abiertos
                 let gramosDisp = Number(cat.inventario.gramosDisponibles || 0);
                 let bultosCerrados = Number(cat.inventario.stockActual || 0);
                 const pesoBulto = Number(cat.inventario.pesoPorBultoGramos || 0);
@@ -401,14 +398,13 @@ router.post('/sales', requireAuth, requireRole('superadmin', 'admin_tienda', 're
                 subtotalLinea = redondear(precioUnitarioBase * cantidad, esCO);
             }
 
-            // Aplicar descuento proporcional a la línea para IVA y comisiones exactas
             const factorDesc = 1 - (descuentoPorcentaje / 100);
             const baseNetaLinea = redondear(subtotalLinea * factorDesc, esCO);
-            const tasaAplicada = cat.impuestoAplicable ? tasaIvaPais : 0;
-            const ivaLinea = cat.impuestoAplicable ? redondear(baseNetaLinea * (tasaAplicada / 100), esCO) : 0;
+            const aplicaIva = responsableIva && Boolean(cat.impuestoAplicable);
+            const tasaAplicada = aplicaIva ? tasaIvaPais : 0;
+            const ivaLinea = aplicaIva ? redondear(baseNetaLinea * (tasaAplicada / 100), esCO) : 0;
             const totalLinea = redondear(baseNetaLinea + ivaLinea, esCO);
 
-            // Comisión de groomer / veterinario (sobre base neta sin IVA)
             const prof = reqItem.profesionalId ? mapProf.get(String(reqItem.profesionalId)) : null;
             const comPct = prof ? Number(prof.comisionPorcentaje || 0) : 0;
             const comMonto = (prof && comPct > 0) ? redondear(baseNetaLinea * (comPct / 100), esCO) : 0;
@@ -422,7 +418,7 @@ router.post('/sales', requireAuth, requireRole('superadmin', 'admin_tienda', 're
                 cantidad,
                 gramosVendidos,
                 precioUnitarioBase,
-                impuestoAplicable: Boolean(cat.impuestoAplicable),
+                impuestoAplicable: aplicaIva,
                 tasaIva: tasaAplicada,
                 subtotalLinea,
                 ivaLinea,
@@ -447,7 +443,6 @@ router.post('/sales', requireAuth, requireRole('superadmin', 'admin_tienda', 're
             : total;
         const vuelto = metodoPago === 'efectivo' ? redondear(Math.max(0, montoRecibido - total), esCO) : 0;
 
-        // Guardar inventario actualizado primero
         for (const doc of docsModificados) {
             await doc.save();
         }
@@ -506,7 +501,6 @@ router.post('/sales/:id/void', requireAuth, requireRole('superadmin', 'admin_tie
 
         const motivo = String(req.body.motivo || 'Anulación administrativa').trim().slice(0, 200);
 
-        // Restaurar inventario (unidades o gramos)
         for (const it of venta.items || []) {
             if (it.tipo !== 'producto') continue;
             const cat = await CatalogItem.findOne({ _id: it.catalogItemId, tenantId: req.tenantId });

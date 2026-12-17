@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="/manifest.json">
     <title>SuperAdmin HQ · MascotasIADev</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
@@ -29,7 +31,7 @@
                         <span class="text-[11px] text-indigo-400 font-semibold">Torre Binacional EC · CO</span>
                     </div>
                 </div>
-                <button onclick="cerrarSesion()" class="lg:hidden text-slate-400 hover:text-red-400 text-sm">
+                <button onclick="cerrarSesion()" class="lg:hidden text-slate-400 hover:text-red-400 text-sm cursor-pointer">
                     <i class="fa-solid fa-right-from-bracket"></i>
                 </button>
             </div>
@@ -53,12 +55,16 @@
         <div class="hidden lg:block p-4 space-y-3 border-t border-slate-800">
             <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs space-y-2">
                 <div class="flex items-center justify-between">
-                    <span class="text-slate-400">Motor Global IA:</span>
+                    <span class="text-slate-400">Motor IA:</span>
                     <span id="badge-killswitch" class="text-emerald-400 font-bold flex items-center gap-1.5">
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Activo
                     </span>
                 </div>
-                <p id="ui-admin-email" class="text-slate-500 truncate text-[11px]">Verificando sesión...</p>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-400">Resend Mail:</span>
+                    <span id="badge-resend" class="text-amber-400 font-bold text-[11px]">Verificando...</span>
+                </div>
+                <p id="ui-admin-email" class="text-slate-500 truncate text-[11px] pt-1 border-t border-slate-800">Verificando sesión...</p>
             </div>
             <button onclick="cerrarSesion()" class="w-full py-2.5 rounded-xl bg-slate-800/80 hover:bg-red-500/15 hover:text-red-300 border border-slate-700/80 text-slate-300 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer">
                 <i class="fa-solid fa-right-from-bracket"></i> Cerrar Sesión
@@ -68,8 +74,6 @@
 
     <!-- ÁREA PRINCIPAL -->
     <main class="flex-1 p-5 sm:p-8 overflow-y-auto">
-
-        <!-- Header -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
             <div>
                 <h1 class="text-2xl font-extrabold text-white tracking-tight">Control Maestro de Negocios</h1>
@@ -137,7 +141,7 @@
             <div class="p-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/90">
                 <div class="relative flex-1 max-w-md">
                     <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-500 text-xs"></i>
-                    <input id="input-buscar" type="text" oninput="renderizarTabla()" placeholder="Buscar tienda, ciudad o slug..."
+                    <input id="input-buscar" type="text" oninput="renderizarTabla()" placeholder="Buscar tienda, ciudad, correo o slug..."
                         class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-9 pr-4 py-2 text-xs text-white outline-none focus:border-indigo-500">
                 </div>
                 <div class="flex items-center gap-2">
@@ -150,11 +154,11 @@
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse min-w-[920px]">
+                <table class="w-full text-left border-collapse min-w-[980px]">
                     <thead>
                         <tr class="bg-slate-950/60 text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-800">
-                            <th class="p-4">Tienda & Enlace Público</th>
-                            <th class="p-4">País & Tarifa</th>
+                            <th class="p-4">Tienda, Dueño & Portal</th>
+                            <th class="p-4">País, IVA & Tarifa</th>
                             <th class="p-4">Módulos Activos</th>
                             <th class="p-4">Consumo IA (Mes)</th>
                             <th class="p-4">Estado</th>
@@ -173,13 +177,13 @@
         </div>
     </main>
 
-    <!-- MODAL: CREAR NUEVA TIENDA + ADMIN DE TIENDA -->
+    <!-- MODAL 1: CREAR NUEVA TIENDA + ADMIN CON CLAVE TEMPORAL -->
     <div id="modal-nuevo" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-4">
         <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-xl p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-slate-800 pb-4 mb-5">
                 <div>
                     <h3 class="text-lg font-extrabold text-white">Registrar Nueva Tienda</h3>
-                    <p class="text-xs text-slate-400">Crea el negocio, su enlace `/c/:slug` y el acceso del dueño en un paso.</p>
+                    <p class="text-xs text-slate-400">Crea el negocio, su portal `/c/:slug` y genera clave temporal de 72h lista para WhatsApp y correo.</p>
                 </div>
                 <button onclick="cerrarModal()" class="text-slate-400 hover:text-white p-1 cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
@@ -218,6 +222,11 @@
                     </div>
                 </div>
 
+                <label class="flex items-center gap-2.5 bg-slate-950 border border-slate-800 px-3.5 py-2.5 rounded-xl cursor-pointer text-xs">
+                    <input type="checkbox" id="chk-iva" checked class="accent-indigo-500 w-4 h-4">
+                    <span class="text-slate-200 font-semibold">Responsable de IVA <span class="text-slate-500 font-normal">(desmarcar si es RIMPE Negocio Popular o Exento 0%)</span></span>
+                </label>
+
                 <div>
                     <label class="block text-[11px] font-bold text-slate-400 uppercase mb-2">Módulos Habilitados</label>
                     <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
@@ -241,30 +250,98 @@
 
                 <div class="pt-3 border-t border-slate-800 space-y-3">
                     <p class="text-xs font-bold text-indigo-400 flex items-center gap-2">
-                        <i class="fa-solid fa-user-shield"></i> Usuario Dueño de la Tienda (Opcional pero recomendado)
+                        <i class="fa-solid fa-user-shield"></i> Usuario Dueño de la Tienda (Clave temporal automática de 72h)
                     </p>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <input type="text" id="in-admin-nombre" placeholder="Nombre del dueño"
                             class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-indigo-500">
                         <input type="email" id="in-admin-email" placeholder="correo@tienda.com"
                             class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-indigo-500">
-                        <input type="password" id="in-admin-pass" placeholder="Clave (mín. 8 car.)" minlength="8"
-                            class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-indigo-500">
+                        <input type="text" id="in-admin-pass" placeholder="Vacío = Auto (72h)"
+                            class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-indigo-500">
                     </div>
+                    <p class="text-[11px] text-slate-500">Deja la contraseña vacía para generar una clave temporal segura (ej. <span class="font-mono text-slate-400">Pet-K7M4-X9P2</span>) que el dueño deberá cambiar al entrar.</p>
                 </div>
 
                 <div class="flex justify-end gap-3 pt-4 border-t border-slate-800">
                     <button type="button" onclick="cerrarModal()" class="px-4 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800 text-xs font-bold cursor-pointer">Cancelar</button>
                     <button id="btn-guardar-modal" type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-lg cursor-pointer">
-                        Crear Tienda en MongoDB
+                        Crear Tienda y Generar Accesos
                     </button>
                 </div>
             </form>
         </div>
     </div>
 
+    <!-- MODAL 2: CREDENCIALES GENERADAS (WHATSAPP 1-CLIC + COPIAR) -->
+    <div id="modal-credenciales" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div class="bg-slate-900 border border-emerald-500/40 rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-5">
+            <div class="flex justify-between items-start gap-3 border-b border-slate-800 pb-4">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
+                        <i class="fa-solid fa-key"></i> Credenciales Listas (Válidas 72h)
+                    </span>
+                    <h3 id="cred-negocio" class="text-lg font-extrabold text-white mt-1.5">Tienda</h3>
+                </div>
+                <button onclick="cerrarModalCredenciales()" class="text-slate-400 hover:text-white p-1 cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+
+            <div id="cred-email-status" class="rounded-xl px-3.5 py-2.5 text-xs font-semibold"></div>
+
+            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-2.5 text-xs">
+                <div class="flex justify-between gap-2">
+                    <span class="text-slate-400">Panel de ingreso:</span>
+                    <span id="cred-login-url" class="font-mono text-indigo-300 truncate"></span>
+                </div>
+                <div class="flex justify-between gap-2">
+                    <span class="text-slate-400">Usuario (correo):</span>
+                    <span id="cred-email" class="font-bold text-white truncate"></span>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                    <span class="text-slate-400">Clave temporal:</span>
+                    <span id="cred-pass" class="font-mono text-base font-extrabold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-lg select-all"></span>
+                </div>
+                <div class="flex justify-between gap-2 pt-2 border-t border-slate-800">
+                    <span class="text-slate-400">Portal público:</span>
+                    <span id="cred-portal-url" class="font-mono text-sky-300 truncate"></span>
+                </div>
+            </div>
+
+            <p class="text-[11px] text-amber-300/90 leading-relaxed">
+                <i class="fa-solid fa-triangle-exclamation mr-1"></i> Esta clave se muestra una sola vez (en MongoDB solo se guarda cifrada). Al entrar por primera vez, el dueño creará su clave definitiva.
+            </p>
+
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
+                <button onclick="enviarCredencialesWhatsApp()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3 px-4 rounded-xl text-xs shadow-lg flex items-center justify-center gap-2 cursor-pointer">
+                    <i class="fa-brands fa-whatsapp text-base"></i> Enviar Accesos por WhatsApp
+                </button>
+                <button onclick="copiarCredencialesTexto()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer">
+                    <i class="fa-regular fa-copy"></i> Copiar Mensaje
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: CONFIRMAR RESTABLECIMIENTO DE CLAVE -->
+    <div id="modal-confirm-reset" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-sm p-6 shadow-2xl space-y-4">
+            <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                <i class="fa-solid fa-rotate text-amber-400"></i> Restablecer Clave del Dueño
+            </h3>
+            <p id="confirm-reset-text" class="text-xs text-slate-300 leading-relaxed"></p>
+            <div class="flex justify-end gap-2.5 pt-2">
+                <button onclick="cerrarConfirmReset()" class="px-4 py-2 rounded-xl text-slate-400 hover:bg-slate-800 text-xs font-bold cursor-pointer">Cancelar</button>
+                <button id="btn-confirm-reset" onclick="ejecutarResetAdmin()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer">
+                    Generar Nueva Clave
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
         let clientes = [];
+        let credencialesActuales = null;
+        let resetTargetTenantId = '';
 
         function escapeHtml(str = '') {
             return String(str)
@@ -328,9 +405,19 @@
                     ks.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Activo';
                     ks.className = 'text-emerald-400 font-bold flex items-center gap-1.5';
                 } else {
-                    ks.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-500"></span> Pausado (Kill Switch)';
+                    ks.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-500"></span> Pausado';
                     ks.className = 'text-red-400 font-bold flex items-center gap-1.5';
                 }
+
+                const br = document.getElementById('badge-resend');
+                if (json.resendConfigured) {
+                    br.textContent = 'Activo';
+                    br.className = 'text-emerald-400 font-bold text-[11px]';
+                } else {
+                    br.textContent = 'Solo WhatsApp';
+                    br.className = 'text-amber-400 font-bold text-[11px]';
+                }
+
                 renderizarTabla();
             } catch (err) {
                 toast('Error cargando clientes desde MongoDB', 'error');
@@ -366,12 +453,12 @@
 
             const filtrados = clientes.filter(c => {
                 const okPais = paisFiltro === 'ALL' || c.pais === paisFiltro;
-                const texto = `${c.nombreNegocio} ${c.ciudad} ${c.slug} ${c.tenantId}`.toLowerCase();
+                const texto = `${c.nombreNegocio} ${c.ciudad} ${c.slug} ${c.tenantId} ${c.adminUser?.email || ''}`.toLowerCase();
                 return okPais && (!query || texto.includes(query));
             });
 
             if (filtrados.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="p-10 text-center text-slate-500 text-xs">No se encontraron negocios con ese filtro.</td></tr>`;
+                tbody.innerHTML = '<tr><td colspan="6" class="p-10 text-center text-slate-500 text-xs">No se encontraron negocios con ese filtro.</td></tr>';
                 return;
             }
 
@@ -382,22 +469,38 @@
                 const pct = Math.min(100, Math.round((usadas / Math.max(1, limite)) * 100));
                 const barColor = pct >= 95 ? 'bg-red-500' : pct >= 80 ? 'bg-amber-400' : 'bg-emerald-500';
                 const tarifa = c.pais === 'CO' ? '$39.900 COP' : '$11.99 USD';
+                const cobraIva = c.fiscal?.responsableIva !== false;
+                const tasaTxt = c.pais === 'CO' ? '19%' : '15%';
+
                 const badgePais = c.pais === 'CO'
-                    ? '<span class="bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded text-[11px] font-bold">🇨🇴 CO · 19%</span>'
-                    : '<span class="bg-blue-500/15 text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded text-[11px] font-bold">🇪🇨 EC · 15%</span>';
+                    ? '<span class="bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded text-[11px] font-bold">🇨🇴 CO</span>'
+                    : '<span class="bg-blue-500/15 text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded text-[11px] font-bold">🇪🇨 EC</span>';
 
                 const tid = escapeHtml(c.tenantId);
                 const slug = escapeHtml(c.slug || '');
+                const adminHtml = c.adminUser
+                    ? `<p class="text-[11px] text-slate-400 mt-0.5"><i class="fa-regular fa-envelope mr-1 text-slate-500"></i>${escapeHtml(c.adminUser.email)}${c.adminUser.mustChangePassword ? ' <span class="text-amber-400 font-bold">(Clave temp.)</span>' : ''}</p>`
+                    : '<p class="text-[11px] text-slate-500 italic mt-0.5">Sin admin asignado</p>';
+
+                const btnReset = c.adminUser
+                    ? `<button onclick="pedirResetAdmin('${tid}', '${escapeHtml(c.nombreNegocio)}', '${escapeHtml(c.adminUser.email)}')" title="Generar nueva clave temporal 72h" class="inline-flex items-center gap-1 bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-slate-700 hover:border-amber-500/40 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"><i class="fa-solid fa-key text-[10px]"></i> Clave</button>`
+                    : '';
 
                 return `
                     <tr class="hover:bg-slate-800/30 transition ${!c.activo ? 'opacity-55' : ''}">
                         <td class="p-4">
                             <p class="font-bold text-white">${escapeHtml(c.nombreNegocio)}</p>
                             <p class="text-[11px] text-slate-400 mt-0.5">📍 ${escapeHtml(c.ciudad || '')} · <span class="font-mono text-slate-500">${tid}</span></p>
+                            ${adminHtml}
                             ${slug ? `<a href="/c/${slug}" target="_blank" class="inline-flex items-center gap-1 text-[11px] text-indigo-400 hover:text-indigo-300 mt-1 font-mono">/c/${slug} <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i></a>` : ''}
                         </td>
                         <td class="p-4">
-                            ${badgePais}
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                ${badgePais}
+                                <button onclick="toggleIva('${tid}')" title="Clic para cambiar régimen IVA" class="px-2 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${cobraIva ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                                    ${cobraIva ? `IVA ${tasaTxt}` : 'Exento 0%'}
+                                </button>
+                            </div>
                             <p class="text-xs font-extrabold text-emerald-400 mt-1.5">${tarifa}/mes</p>
                         </td>
                         <td class="p-4">
@@ -427,9 +530,10 @@
                                 ${c.activo ? 'Activa' : 'Suspendida'}
                             </button>
                         </td>
-                        <td class="p-4 text-right">
+                        <td class="p-4 text-right whitespace-nowrap space-x-1.5">
+                            ${btnReset}
                             <a href="/panel?tenantId=${encodeURIComponent(c.tenantId)}" target="_blank" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold transition">
-                                Abrir Panel <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
+                                Panel <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
                             </a>
                         </td>
                     </tr>
@@ -447,6 +551,23 @@
             };
             const cls = activo ? activeStyles[color] : 'bg-slate-950 text-slate-600 border-slate-800';
             return `<button onclick="toggleModulo('${tid}', '${key}')" class="px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${cls}">${label}</button>`;
+        }
+
+        async function toggleIva(tenantId) {
+            const c = clientes.find(x => x.tenantId === tenantId);
+            if (!c) return;
+            const nuevoValor = !(c.fiscal?.responsableIva !== false);
+            c.fiscal = { ...(c.fiscal || {}), responsableIva: nuevoValor };
+            renderizarTabla();
+
+            const res = await fetch(`/api/tenants/update/${encodeURIComponent(tenantId)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ responsableIva: nuevoValor })
+            });
+            if (res.ok) toast(`${c.nombreNegocio}: ${nuevoValor ? 'Responsable de IVA activado' : 'Modo Exento 0% IVA activado'}`);
+            else toast('Error actualizando régimen IVA', 'error');
         }
 
         async function toggleModulo(tenantId, modulo) {
@@ -496,6 +617,99 @@
             }
         }
 
+        // ==========================================================
+        // MODAL CREDENCIALES TEMPORALES + WHATSAPP 1-CLIC
+        // ==========================================================
+        function mostrarModalCredenciales(cred) {
+            credencialesActuales = cred;
+            document.getElementById('cred-negocio').textContent = cred.nombreNegocio || 'Negocio';
+            document.getElementById('cred-login-url').textContent = cred.loginUrl || '';
+            document.getElementById('cred-email').textContent = cred.email || '';
+            document.getElementById('cred-pass').textContent = cred.tempPassword || '';
+            document.getElementById('cred-portal-url').textContent = cred.portalUrl || '';
+
+            const st = document.getElementById('cred-email-status');
+            if (cred.emailSent) {
+                st.className = 'rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300';
+                st.innerHTML = '<i class="fa-solid fa-envelope-circle-check mr-1.5"></i> Correo enviado automáticamente vía Resend. También puedes enviarlos por WhatsApp.';
+            } else {
+                st.className = 'rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-amber-500/15 border border-amber-500/30 text-amber-200';
+                st.innerHTML = '<i class="fa-brands fa-whatsapp mr-1.5"></i> Correo Resend pendiente de activar. Envía los accesos directo por WhatsApp con el botón verde.';
+            }
+
+            document.getElementById('modal-credenciales').classList.remove('hidden');
+        }
+
+        function cerrarModalCredenciales() {
+            document.getElementById('modal-credenciales').classList.add('hidden');
+            credencialesActuales = null;
+        }
+
+        function construirMensajeCredenciales(c) {
+            return `¡Hola ${c.nombre || ''}! 🐾 Bienvenido a *${c.nombreNegocio}* en MascotasIA.\n\n` +
+                `Aquí tienes tus accesos privados (clave temporal válida por 72 horas):\n` +
+                `🔐 *Panel:* ${c.loginUrl}\n` +
+                `📧 *Usuario:* ${c.email}\n` +
+                `🔑 *Clave temporal:* ${c.tempPassword}\n\n` +
+                `_(Al ingresar por primera vez el sistema te pedirá crear tu contraseña definitiva)._\n\n` +
+                `🌐 *Tu portal público para clientes:*\n${c.portalUrl}\n\n` +
+                `💡 *Tip WhatsApp Express:* Pega tu enlace público en el Mensaje de Bienvenida/Ausencia de tu WhatsApp Business para que tu Recepcionista IA cotice y agende citas 24/7.`;
+        }
+
+        function enviarCredencialesWhatsApp() {
+            if (!credencialesActuales) return;
+            const msg = construirMensajeCredenciales(credencialesActuales);
+            const tel = String(credencialesActuales.telefonoWhatsApp || '').replace(/\D/g, '');
+            const url = tel
+                ? `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`
+                : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+            window.open(url, '_blank', 'noopener,noreferrer');
+        }
+
+        function copiarCredencialesTexto() {
+            if (!credencialesActuales) return;
+            const msg = construirMensajeCredenciales(credencialesActuales);
+            navigator.clipboard.writeText(msg)
+                .then(() => toast('📋 Mensaje de bienvenida y clave copiados'))
+                .catch(() => toast('Copia la clave manualmente desde el recuadro', 'error'));
+        }
+
+        function pedirResetAdmin(tenantId, nombreNegocio, emailAdmin) {
+            resetTargetTenantId = tenantId;
+            document.getElementById('confirm-reset-text').textContent =
+                `Se generará una nueva clave temporal de 72h para ${emailAdmin} (${nombreNegocio}) y se cerrarán sus sesiones abiertas actuales.`;
+            document.getElementById('modal-confirm-reset').classList.remove('hidden');
+        }
+
+        function cerrarConfirmReset() {
+            document.getElementById('modal-confirm-reset').classList.add('hidden');
+            resetTargetTenantId = '';
+        }
+
+        async function ejecutarResetAdmin() {
+            if (!resetTargetTenantId) return;
+            const btn = document.getElementById('btn-confirm-reset');
+            btn.disabled = true;
+            btn.textContent = 'Generando...';
+            try {
+                const res = await fetch(`/api/tenants/${encodeURIComponent(resetTargetTenantId)}/reset-admin-password`, {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                const json = await res.json();
+                if (!res.ok || !json.success) throw new Error(json.message);
+
+                cerrarConfirmReset();
+                cargarTenants();
+                if (json.credencialesIniciales) mostrarModalCredenciales(json.credencialesIniciales);
+            } catch (err) {
+                toast(err.message || 'Error restableciendo clave', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Generar Nueva Clave';
+            }
+        }
+
         function abrirModal() { document.getElementById('modal-nuevo').classList.remove('hidden'); }
         function cerrarModal() { document.getElementById('modal-nuevo').classList.add('hidden'); }
 
@@ -512,6 +726,7 @@
                     pais: document.getElementById('in-pais').value,
                     ciudad: document.getElementById('in-ciudad').value.trim(),
                     telefonoWhatsAppPublico: document.getElementById('in-wapp').value.trim(),
+                    responsableIva: document.getElementById('chk-iva').checked,
                     modulos: {
                         vet: document.getElementById('chk-vet').checked,
                         spa: document.getElementById('chk-spa').checked,
@@ -521,7 +736,7 @@
                     },
                     adminNombre: document.getElementById('in-admin-nombre').value.trim(),
                     adminEmail: document.getElementById('in-admin-email').value.trim(),
-                    adminPassword: document.getElementById('in-admin-pass').value
+                    adminPassword: document.getElementById('in-admin-pass').value.trim()
                 };
 
                 const res = await fetch('/api/tenants/create', {
@@ -535,13 +750,22 @@
 
                 cerrarModal();
                 e.target.reset();
+                document.getElementById('chk-iva').checked = true;
+                document.getElementById('chk-vet').checked = true;
+                document.getElementById('chk-spa').checked = true;
+                document.getElementById('chk-shop').checked = true;
+
                 toast(`Tienda "${json.data.nombreNegocio}" creada (/c/${json.data.slug})`);
                 cargarTenants();
+
+                if (json.credencialesIniciales) {
+                    mostrarModalCredenciales(json.credencialesIniciales);
+                }
             } catch (err) {
                 toast(err.message || 'Error registrando tienda', 'error');
             } finally {
                 btn.disabled = false;
-                btn.textContent = 'Crear Tienda en MongoDB';
+                btn.textContent = 'Crear Tienda y Generar Accesos';
             }
         });
 

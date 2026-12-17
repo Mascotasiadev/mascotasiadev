@@ -9,6 +9,12 @@ window.PosState = {
     carrito: []
 };
 
+function obtenerTasaIvaPos() {
+    const t = window.PanelState.currentTenant;
+    if (t?.fiscal?.responsableIva === false) return 0;
+    return t?.pais === 'CO' ? 19 : 15;
+}
+
 function cerrarModalPos(id) {
     document.getElementById(id)?.classList.add('hidden');
 }
@@ -120,7 +126,7 @@ function renderizarCatalogoPos() {
 
     const q = (document.getElementById('pos-search')?.value || '').trim().toLowerCase();
     const mod = document.getElementById('pos-filter-mod')?.value || 'todos';
-    const iva = window.PanelState.currentTenant?.pais === 'CO' ? 19 : 15;
+    const iva = obtenerTasaIvaPos();
     const items = (window.PanelState.catalogItems || []).filter(it => {
         if (it.activo === false) return false;
         const okMod = mod === 'todos' || it.modulo === mod;
@@ -134,7 +140,8 @@ function renderizarCatalogoPos() {
     }
 
     grid.innerHTML = items.map(it => {
-        const pvp = it.impuestoAplicable ? it.precio * (1 + iva / 100) : it.precio;
+        const cobraIvaItem = iva > 0 && Boolean(it.impuestoAplicable);
+        const pvp = cobraIvaItem ? it.precio * (1 + iva / 100) : it.precio;
         const esProd = it.tipo === 'producto';
         const esFracc = esProd && Boolean(it.inventario?.esFraccionado);
         const stock = it.inventario?.stockActual ?? 0;
@@ -162,7 +169,7 @@ function renderizarCatalogoPos() {
                         ${badgeDerecha}
                     </div>
                     <p class="font-extrabold text-slate-900 mt-1.5 leading-snug">${escapeHtml(it.nombre)}</p>
-                    <p class="text-sm font-extrabold text-brand mt-1">${formatearMoneda(pvp)} <span class="text-[10px] font-normal text-slate-400">${it.impuestoAplicable ? 'IVA inc.' : '0% IVA'}</span></p>
+                    <p class="text-sm font-extrabold text-brand mt-1">${formatearMoneda(pvp)} <span class="text-[10px] font-normal text-slate-400">${cobraIvaItem ? 'IVA inc.' : '0% IVA'}</span></p>
                     ${textoGranel}
                 </div>
 
@@ -214,9 +221,10 @@ function actualizarPreviewGramos() {
     const g = Number(document.getElementById('gramos-input').value) || 0;
     if (!it || g <= 0) return;
     const base = (g / 1000) * Number(it.inventario?.precioPorKilo || 0);
-    const iva = window.PanelState.currentTenant?.pais === 'CO' ? 19 : 15;
-    const total = it.impuestoAplicable ? base * (1 + iva / 100) : base;
-    document.getElementById('gramos-precio-preview').textContent = `Estimado: ${formatearMoneda(total)} (${it.impuestoAplicable ? 'IVA inc.' : '0% IVA'})`;
+    const iva = obtenerTasaIvaPos();
+    const cobraIvaItem = iva > 0 && Boolean(it.impuestoAplicable);
+    const total = cobraIvaItem ? base * (1 + iva / 100) : base;
+    document.getElementById('gramos-precio-preview').textContent = `Estimado: ${formatearMoneda(total)} (${cobraIvaItem ? 'IVA inc.' : '0% IVA'})`;
 }
 
 function confirmarAgregarGramos() {
@@ -300,8 +308,7 @@ function vaciarCarritoPos() {
 // 3. RENDER DEL CARRITO, CÁLCULO DE TOTALES Y COBRO
 // ==========================================================
 function calcularTotalesCarrito() {
-    const esCO = window.PanelState.currentTenant?.pais === 'CO';
-    const tasaIva = esCO ? 19 : 15;
+    const tasaIva = obtenerTasaIvaPos();
     const descPct = Math.max(0, Math.min(100, Number(document.getElementById('pos-descuento')?.value) || 0));
     const factor = 1 - (descPct / 100);
 
@@ -314,7 +321,7 @@ function calcularTotalesCarrito() {
             ? (it.gramos / 1000) * it.precioBase
             : it.precioBase * it.cantidad;
         const baseNeta = sub * factor;
-        const iva = it.impuestoAplicable ? baseNeta * (tasaIva / 100) : 0;
+        const iva = (tasaIva > 0 && it.impuestoAplicable) ? baseNeta * (tasaIva / 100) : 0;
         subtotal += sub;
         ivaTotal += iva;
         total += baseNeta + iva;

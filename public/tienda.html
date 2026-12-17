@@ -3,7 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" id="meta-theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" id="meta-apple-icon" href="/pwa-icon.svg">
     <title>Portal de Atención · MascotasIADev</title>
+    <script>
+        (function () {
+            const m = window.location.pathname.match(/\/c\/([^/?#]+)/i);
+            const slugHead = m ? encodeURIComponent(decodeURIComponent(m[1]).toLowerCase()) : '';
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = slugHead ? `/c/${slugHead}/manifest.json` : '/manifest.json';
+            document.head.appendChild(link);
+        })();
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:wght@700;900&family=Nunito:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -65,6 +79,10 @@
                         <i class="fa-regular fa-clock text-brand"></i>
                         <span id="txt-horario"></span>
                     </span>
+                    <button id="btn-pwa-install" onclick="instalarAppPwa()" class="hidden border border-slate-300/80 hover:opacity-85 px-2.5 py-2 rounded-xl text-xs font-bold transition items-center gap-1.5 cursor-pointer" title="Instalar como App en tu celular">
+                        <i class="fa-solid fa-mobile-screen-button text-brand"></i>
+                        <span class="hidden md:inline">App</span>
+                    </button>
                     <button onclick="abrirModalCarnet()" class="bg-brand-soft text-brand hover:opacity-85 px-3 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-id-card"></i>
                         <span>Mi Carnet</span>
@@ -120,12 +138,29 @@
         </div>
     </div>
 
+    <!-- MODAL: GUÍA INSTALACIÓN IPHONE / SAFARI -->
+    <div id="modal-ios-pwa" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+        <div class="bg-white text-slate-800 rounded-3xl w-full max-w-sm p-6 shadow-2xl space-y-4 text-xs">
+            <div class="flex items-start justify-between gap-2">
+                <h3 class="text-base font-extrabold text-slate-900">Guarda nuestra App en tu iPhone</h3>
+                <button onclick="document.getElementById('modal-ios-pwa').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-xmark text-base"></i></button>
+            </div>
+            <p class="text-slate-500">Sin ocupar espacio ni descargar nada de la App Store:</p>
+            <ol class="space-y-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-4 font-semibold text-slate-700">
+                <li>1. Toca el botón <strong>Compartir</strong> <i class="fa-solid fa-arrow-up-from-bracket text-blue-600 mx-1"></i> en la barra inferior de Safari.</li>
+                <li>2. Selecciona <strong>"Agregar a inicio"</strong> <i class="fa-regular fa-square-plus text-blue-600 mx-1"></i> y pulsa <strong>Agregar</strong>.</li>
+            </ol>
+            <button onclick="document.getElementById('modal-ios-pwa').classList.add('hidden')" class="w-full btn-brand py-2.5 rounded-xl font-bold cursor-pointer">¡Entendido!</button>
+        </div>
+    </div>
+
     <script>
         let tienda = null;
         let filtroModulo = 'todos';
         let busquedaCatalogo = '';
         let turnstileToken = '';
         let turnstileWidgetId = null;
+        let deferredPwaPrompt = null;
 
         const slug = extraerSlug();
         const sessionKey = `mascotia_sid_${slug}`;
@@ -146,6 +181,31 @@
             return String(str)
                 .replace(/&/g, '&amp;').replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        // PWA Install
+        const esStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        const esIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPwaPrompt = e;
+            const btn = document.getElementById('btn-pwa-install');
+            if (btn && !esStandalone) {
+                btn.classList.remove('hidden');
+                btn.classList.add('inline-flex');
+            }
+        });
+
+        async function instalarAppPwa() {
+            if (deferredPwaPrompt) {
+                deferredPwaPrompt.prompt();
+                await deferredPwaPrompt.userChoice;
+                deferredPwaPrompt = null;
+                document.getElementById('btn-pwa-install')?.classList.add('hidden');
+            } else if (esIos) {
+                document.getElementById('modal-ios-pwa').classList.remove('hidden');
+            }
         }
 
         function abrirModalCarnet() {
@@ -197,10 +257,15 @@
             }
         }
 
+        function aplicaIvaTienda(gravado) {
+            if (tienda?.fiscal?.responsableIva === false) return false;
+            return Boolean(gravado);
+        }
+
         function formatearPrecio(base, gravado) {
             const esCO = tienda.pais === 'CO';
             const iva = esCO ? 19 : 15;
-            const total = gravado ? base * (1 + iva / 100) : base;
+            const total = aplicaIvaTienda(gravado) ? base * (1 + iva / 100) : base;
             return esCO
                 ? '$ ' + Math.round(total).toLocaleString('es-CO') + ' COP'
                 : '$' + Number(total).toFixed(2) + ' USD';
@@ -214,8 +279,14 @@
 
         function aplicarBranding(b = {}) {
             const root = document.documentElement;
-            root.style.setProperty('--brand-primary', b.colorPrimario || '#2563eb');
+            const primario = b.colorPrimario || '#2563eb';
+            root.style.setProperty('--brand-primary', primario);
             root.style.setProperty('--brand-secondary', b.colorSecundario || '#0f172a');
+
+            const metaTheme = document.getElementById('meta-theme-color');
+            if (metaTheme) metaTheme.setAttribute('content', primario);
+            const metaIcon = document.getElementById('meta-apple-icon');
+            if (metaIcon) metaIcon.href = `/pwa-icon.svg?color=${encodeURIComponent(primario)}`;
 
             const mapaFuentes = {
                 moderna: { body: "'Plus Jakarta Sans', sans-serif", head: "'Plus Jakarta Sans', sans-serif" },
@@ -261,6 +332,14 @@
                 btn.href = wappLink;
                 btn.classList.remove('hidden');
                 btn.classList.add('inline-flex');
+            }
+
+            if (esIos && !esStandalone) {
+                const btnPwa = document.getElementById('btn-pwa-install');
+                if (btnPwa) {
+                    btnPwa.classList.remove('hidden');
+                    btnPwa.classList.add('inline-flex');
+                }
             }
 
             document.getElementById('footer-info').textContent = `${tienda.nombreNegocio}${tienda.ciudad ? ' · ' + tienda.ciudad : ''}`;
@@ -394,6 +473,7 @@
             grid.innerHTML = items.map(item => {
                 const idxReal = todos.indexOf(item);
                 const pvp = formatearPrecio(item.precio, item.impuestoAplicable);
+                const cobraIvaItem = aplicaIvaTienda(item.impuestoAplicable);
                 const wappItem = construirEnlaceWhatsApp(`Hola ${tienda.nombreNegocio}, me interesa: ${item.nombre} (${pvp})`);
                 return `
                     <article class="${claseTarjeta()} rounded-2xl p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
@@ -412,7 +492,7 @@
                         <div class="pt-3 border-t ${tienda.branding?.temaFondo === 'oscuro' ? 'border-slate-800' : 'border-slate-100'} flex items-center justify-between gap-2">
                             <div>
                                 <p class="text-base font-extrabold text-brand">${pvp}</p>
-                                <p class="text-[10px] opacity-60">${item.impuestoAplicable ? 'IVA incluido' : 'Exento 0% IVA'}</p>
+                                <p class="text-[10px] opacity-60">${cobraIvaItem ? 'IVA incluido' : 'Exento 0% IVA'}</p>
                             </div>
                             <div class="flex items-center gap-1.5">
                                 <button onclick="consultarServicioPorIndice(${idxReal})" class="btn-brand px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">
@@ -645,6 +725,9 @@
             }
         }
 
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
+        }
         iniciarPortal();
     </script>
 </body>

@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/pwa-icon.svg">
     <title>Iniciar Sesión · MascotasIADev</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
@@ -36,13 +39,13 @@
                 Todo tu negocio veterinario, spa y pet shop en un solo lugar.
             </h1>
             <p class="text-slate-300 text-sm leading-relaxed">
-                Recepcionista IA 24/7 con agenda sin cruces, marca blanca personalizada, historial clínico, control de inventario y alertas inteligentes con cero costos ocultos.
+                Recepcionista IA 24/7 con agenda sin cruces, marca blanca personalizada, historial clínico, Caja POS con venta por gramos, placas QR y carnet digital sin contraseñas.
             </p>
 
             <div class="grid grid-cols-2 gap-4 pt-2">
                 <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
                     <i class="fa-solid fa-wand-magic-sparkles text-indigo-400 mb-2"></i>
-                    <p class="text-xs font-bold text-white">Marca Blanca Propia</p>
+                    <p class="text-xs font-bold text-white">App Web Marca Blanca</p>
                     <p class="text-[11px] text-slate-400 mt-0.5">Tu logo, tus colores, tu enlace público y tu estilo.</p>
                 </div>
                 <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
@@ -70,45 +73,146 @@
             </div>
 
             <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-8 shadow-2xl">
-                <div class="mb-7">
-                    <h2 class="text-2xl font-extrabold text-white">Bienvenido de vuelta</h2>
-                    <p class="text-sm text-slate-400 mt-1">Ingresa con tus credenciales para acceder a tu panel.</p>
-                </div>
-
-                <!-- Alerta de error -->
+                <!-- Alertas globales -->
                 <div id="box-error" class="hidden mb-5 bg-red-500/10 border border-red-500/30 text-red-300 text-xs rounded-xl px-4 py-3 flex items-start gap-2.5">
                     <i class="fa-solid fa-circle-exclamation mt-0.5 text-red-400"></i>
                     <span id="msg-error"></span>
                 </div>
+                <div id="box-info" class="hidden mb-5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs rounded-xl px-4 py-3 flex items-start gap-2.5">
+                    <i class="fa-solid fa-circle-check mt-0.5 text-emerald-400"></i>
+                    <span id="msg-info"></span>
+                </div>
 
-                <form id="form-login" class="space-y-5">
-                    <div>
-                        <label for="email" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">Correo electrónico</label>
-                        <div class="relative">
-                            <i class="fa-solid fa-envelope absolute left-3.5 top-3.5 text-slate-500 text-sm"></i>
-                            <input id="email" type="email" required autocomplete="email" placeholder="nombre@tuveterinaria.com"
-                                class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl pl-10 pr-4 py-3 text-sm text-white outline-none transition">
-                        </div>
+                <!-- ========================================== -->
+                <!-- VISTA 1: LOGIN NORMAL                      -->
+                <!-- ========================================== -->
+                <div id="vista-login">
+                    <div class="mb-7">
+                        <h2 class="text-2xl font-extrabold text-white">Bienvenido de vuelta</h2>
+                        <p class="text-sm text-slate-400 mt-1">Ingresa con tus credenciales para acceder a tu panel.</p>
                     </div>
 
-                    <div>
-                        <label for="password" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">Contraseña</label>
-                        <div class="relative">
-                            <i class="fa-solid fa-key absolute left-3.5 top-3.5 text-slate-500 text-sm"></i>
-                            <input id="password" type="password" required autocomplete="current-password" placeholder="••••••••"
-                                class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl pl-10 pr-11 py-3 text-sm text-white outline-none transition">
-                            <button type="button" id="btn-toggle-pass" class="absolute right-3.5 top-3 text-slate-500 hover:text-slate-300 transition" aria-label="Mostrar contraseña">
-                                <i class="fa-solid fa-eye text-sm"></i>
-                            </button>
+                    <form id="form-login" class="space-y-5">
+                        <div>
+                            <label for="email" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">Correo electrónico</label>
+                            <div class="relative">
+                                <i class="fa-solid fa-envelope absolute left-3.5 top-3.5 text-slate-500 text-sm"></i>
+                                <input id="email" type="email" required autocomplete="email" placeholder="nombre@tuveterinaria.com"
+                                    class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl pl-10 pr-4 py-3 text-sm text-white outline-none transition">
+                            </div>
                         </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="password" class="block text-xs font-bold text-slate-300 uppercase tracking-wider">Contraseña</label>
+                                <button type="button" onclick="mostrarVistaLogin('recuperar')" class="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300 transition cursor-pointer">
+                                    ¿Olvidaste tu clave?
+                                </button>
+                            </div>
+                            <div class="relative">
+                                <i class="fa-solid fa-key absolute left-3.5 top-3.5 text-slate-500 text-sm"></i>
+                                <input id="password" type="password" required autocomplete="current-password" placeholder="••••••••"
+                                    class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl pl-10 pr-11 py-3 text-sm text-white outline-none transition">
+                                <button type="button" id="btn-toggle-pass" class="absolute right-3.5 top-3 text-slate-500 hover:text-slate-300 transition cursor-pointer" aria-label="Mostrar contraseña">
+                                    <i class="fa-solid fa-eye text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button id="btn-submit" type="submit"
+                            class="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2 cursor-pointer">
+                            <span id="btn-text">Ingresar de forma segura</span>
+                            <i id="btn-icon" class="fa-solid fa-arrow-right text-sm"></i>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- ========================================== -->
+                <!-- VISTA 2: CAMBIO OBLIGATORIO (CLAVE TEMP)   -->
+                <!-- ========================================== -->
+                <div id="vista-cambiar-clave" class="hidden space-y-5">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-bold mb-2">
+                            <i class="fa-solid fa-shield-halved"></i> Primer Ingreso Seguro
+                        </span>
+                        <h2 class="text-xl font-extrabold text-white">Crea tu contraseña definitiva</h2>
+                        <p class="text-xs text-slate-400 mt-1">
+                            Ingresaste con una clave temporal (<span id="cp-user-email" class="text-indigo-300 font-semibold"></span>). Por seguridad debes elegir tu propia contraseña antes de entrar al panel.
+                        </p>
                     </div>
 
-                    <button id="btn-submit" type="submit"
-                        class="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2 cursor-pointer">
-                        <span id="btn-text">Ingresar de forma segura</span>
-                        <i id="btn-icon" class="fa-solid fa-arrow-right text-sm"></i>
+                    <form id="form-cambiar-clave" class="space-y-4">
+                        <div id="wrap-cp-current">
+                            <label for="cp-current" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">Clave temporal actual</label>
+                            <input id="cp-current" type="password" required autocomplete="current-password" placeholder="Ej: Pet-XXXX-XXXX"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-4 py-3 text-sm text-white font-mono outline-none">
+                        </div>
+
+                        <div>
+                            <label for="cp-new" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">Nueva contraseña (mín. 8 caracteres)</label>
+                            <input id="cp-new" type="password" required minlength="8" autocomplete="new-password" placeholder="Crea una clave segura"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-4 py-3 text-sm text-white outline-none">
+                        </div>
+
+                        <div>
+                            <label for="cp-confirm" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">Confirmar nueva contraseña</label>
+                            <input id="cp-confirm" type="password" required minlength="8" autocomplete="new-password" placeholder="Repite tu nueva clave"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-4 py-3 text-sm text-white outline-none">
+                        </div>
+
+                        <button id="btn-cp-submit" type="submit"
+                            class="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold py-3.5 rounded-xl shadow-lg transition cursor-pointer">
+                            Guardar y Entrar a mi Panel →
+                        </button>
+                    </form>
+
+                    <button type="button" onclick="cerrarSesionYVolver()" class="w-full text-center text-xs text-slate-400 hover:text-slate-200 cursor-pointer">
+                        ← Usar otra cuenta
                     </button>
-                </form>
+                </div>
+
+                <!-- ========================================== -->
+                <!-- VISTA 3: RECUPERAR CONTRASEÑA CON PIN      -->
+                <!-- ========================================== -->
+                <div id="vista-recuperar" class="hidden space-y-5">
+                    <div>
+                        <h2 class="text-xl font-extrabold text-white">Recuperar acceso</h2>
+                        <p class="text-xs text-slate-400 mt-1">Te enviaremos un código de 6 dígitos a tu correo registrado.</p>
+                    </div>
+
+                    <form id="form-forgot-step1" class="space-y-4">
+                        <div>
+                            <label for="fp-email" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">Correo de tu cuenta</label>
+                            <input id="fp-email" type="email" required placeholder="nombre@tuveterinaria.com"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-4 py-3 text-sm text-white outline-none">
+                        </div>
+                        <button id="btn-fp-send" type="submit"
+                            class="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition cursor-pointer">
+                            Enviar código de 6 dígitos
+                        </button>
+                    </form>
+
+                    <form id="form-forgot-step2" class="hidden space-y-4 pt-3 border-t border-slate-800">
+                        <div>
+                            <label for="fp-pin" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">Código de 6 dígitos</label>
+                            <input id="fp-pin" type="text" inputmode="numeric" maxlength="6" pattern="\d{6}" required placeholder="000000"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-4 py-3 text-center text-lg font-mono tracking-[0.4em] text-white outline-none">
+                        </div>
+                        <div>
+                            <label for="fp-new-pass" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">Nueva contraseña (mín. 8 car.)</label>
+                            <input id="fp-new-pass" type="password" required minlength="8" autocomplete="new-password" placeholder="Nueva contraseña"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-4 py-3 text-sm text-white outline-none">
+                        </div>
+                        <button id="btn-fp-confirm" type="submit"
+                            class="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition cursor-pointer">
+                            Restablecer Contraseña
+                        </button>
+                    </form>
+
+                    <button type="button" onclick="mostrarVistaLogin('login')" class="w-full text-center text-xs text-indigo-400 hover:text-indigo-300 font-semibold cursor-pointer">
+                        ← Volver al inicio de sesión
+                    </button>
+                </div>
 
                 <div class="mt-6 pt-5 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-500">
                     <span class="flex items-center gap-1.5">
@@ -126,11 +230,15 @@
         const form = document.getElementById('form-login');
         const boxError = document.getElementById('box-error');
         const msgError = document.getElementById('msg-error');
+        const boxInfo = document.getElementById('box-info');
+        const msgInfo = document.getElementById('msg-info');
         const btnSubmit = document.getElementById('btn-submit');
         const btnText = document.getElementById('btn-text');
         const btnIcon = document.getElementById('btn-icon');
         const passInput = document.getElementById('password');
         const toggleBtn = document.getElementById('btn-toggle-pass');
+
+        let usuarioPendiente = null;
 
         toggleBtn.addEventListener('click', () => {
             const visible = passInput.type === 'text';
@@ -140,9 +248,50 @@
                 : '<i class="fa-solid fa-eye-slash text-sm"></i>';
         });
 
+        function limpiarAlertas() {
+            boxError.classList.add('hidden');
+            boxInfo.classList.add('hidden');
+        }
+
         function mostrarError(texto) {
+            boxInfo.classList.add('hidden');
             msgError.textContent = texto;
             boxError.classList.remove('hidden');
+        }
+
+        function mostrarInfo(texto) {
+            boxError.classList.add('hidden');
+            msgInfo.textContent = texto;
+            boxInfo.classList.remove('hidden');
+        }
+
+        function mostrarVistaLogin(cual) {
+            limpiarAlertas();
+            document.getElementById('vista-login').classList.toggle('hidden', cual !== 'login');
+            document.getElementById('vista-cambiar-clave').classList.toggle('hidden', cual !== 'cambiar');
+            document.getElementById('vista-recuperar').classList.toggle('hidden', cual !== 'recuperar');
+            if (cual === 'recuperar') {
+                document.getElementById('form-forgot-step2').classList.add('hidden');
+                const correoLogin = document.getElementById('email').value.trim();
+                if (correoLogin) document.getElementById('fp-email').value = correoLogin;
+            }
+        }
+
+        function abrirCambioObligatorio(user, claveTemporalRecienEscrita = '') {
+            usuarioPendiente = user;
+            document.getElementById('cp-user-email').textContent = user.email || '';
+            const cpCur = document.getElementById('cp-current');
+            const wrapCur = document.getElementById('wrap-cp-current');
+            if (claveTemporalRecienEscrita) {
+                cpCur.value = claveTemporalRecienEscrita;
+                wrapCur.classList.add('hidden');
+            } else {
+                cpCur.value = '';
+                wrapCur.classList.remove('hidden');
+            }
+            document.getElementById('cp-new').value = '';
+            document.getElementById('cp-confirm').value = '';
+            mostrarVistaLogin('cambiar');
         }
 
         function redirigirPorRol(user) {
@@ -153,24 +302,38 @@
             }
         }
 
-        // Si ya tiene sesión activa, entra directo sin volver a pedir clave
+        async function cerrarSesionYVolver() {
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+            usuarioPendiente = null;
+            mostrarVistaLogin('login');
+        }
+
+        // Si ya tiene sesión activa, entra directo (o exige cambio si aún tiene clave temporal)
         (async () => {
             try {
                 const res = await fetch('/api/auth/me', { credentials: 'include' });
                 if (res.ok) {
                     const data = await res.json();
-                    if (data.success && data.user) redirigirPorRol(data.user);
+                    if (data.success && data.user) {
+                        if (data.user.mustChangePassword) {
+                            abrirCambioObligatorio(data.user, '');
+                        } else {
+                            redirigirPorRol(data.user);
+                        }
+                    }
                 }
             } catch (_) {}
         })();
 
+        // 1. Login
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
-            boxError.classList.add('hidden');
+            limpiarAlertas();
             btnSubmit.disabled = true;
             btnText.textContent = 'Verificando acceso...';
             btnIcon.className = 'fa-solid fa-circle-notch fa-spin text-sm';
 
+            const claveIngresada = passInput.value;
             try {
                 const res = await fetch('/api/auth/login', {
                     method: 'POST',
@@ -178,7 +341,7 @@
                     credentials: 'include',
                     body: JSON.stringify({
                         email: document.getElementById('email').value.trim(),
-                        password: passInput.value
+                        password: claveIngresada
                     })
                 });
 
@@ -188,15 +351,132 @@
                     return;
                 }
 
+                if (data.user.mustChangePassword) {
+                    abrirCambioObligatorio(data.user, claveIngresada);
+                    return;
+                }
+
                 redirigirPorRol(data.user);
-            } catch (err) {
-                mostrarError('Error de conexión con el servidor. Verifica que Node.js esté corriendo.');
+            } catch (_) {
+                mostrarError('Error de conexión con el servidor.');
             } finally {
                 btnSubmit.disabled = false;
                 btnText.textContent = 'Ingresar de forma segura';
                 btnIcon.className = 'fa-solid fa-arrow-right text-sm';
             }
         });
+
+        // 2. Cambio obligatorio de contraseña temporal
+        document.getElementById('form-cambiar-clave').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            limpiarAlertas();
+            const currentPassword = document.getElementById('cp-current').value;
+            const newPassword = document.getElementById('cp-new').value;
+            const confirmPassword = document.getElementById('cp-confirm').value;
+
+            if (newPassword.length < 8) {
+                mostrarError('La nueva contraseña debe tener al menos 8 caracteres.');
+                return;
+            }
+            if (newPassword !== confirmPassword) {
+                mostrarError('Las contraseñas nuevas no coinciden.');
+                return;
+            }
+
+            const btn = document.getElementById('btn-cp-submit');
+            btn.disabled = true;
+            btn.textContent = 'Guardando contraseña...';
+
+            try {
+                const res = await fetch('/api/auth/change-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ currentPassword, newPassword })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    mostrarError(data.message || 'No se pudo actualizar la contraseña.');
+                    return;
+                }
+                mostrarInfo('¡Contraseña guardada! Entrando a tu panel...');
+                setTimeout(() => redirigirPorRol(data.user || usuarioPendiente), 700);
+            } catch (_) {
+                mostrarError('Error de conexión.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Guardar y Entrar a mi Panel →';
+            }
+        });
+
+        // 3. Solicitar PIN de recuperación
+        document.getElementById('form-forgot-step1').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            limpiarAlertas();
+            const btn = document.getElementById('btn-fp-send');
+            btn.disabled = true;
+            btn.textContent = 'Enviando código...';
+
+            try {
+                const res = await fetch('/api/auth/forgot-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: document.getElementById('fp-email').value.trim() })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    mostrarError(data.message || 'No se pudo enviar el código.');
+                    return;
+                }
+                mostrarInfo(data.message);
+                document.getElementById('form-forgot-step2').classList.remove('hidden');
+                document.getElementById('fp-pin').focus();
+            } catch (_) {
+                mostrarError('Error de conexión.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Enviar código de 6 dígitos';
+            }
+        });
+
+        // 4. Confirmar PIN y restablecer clave
+        document.getElementById('form-forgot-step2').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            limpiarAlertas();
+            const btn = document.getElementById('btn-fp-confirm');
+            btn.disabled = true;
+            btn.textContent = 'Validando código...';
+
+            const email = document.getElementById('fp-email').value.trim();
+            try {
+                const res = await fetch('/api/auth/reset-password-pin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email,
+                        pin: document.getElementById('fp-pin').value.trim(),
+                        newPassword: document.getElementById('fp-new-pass').value
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    mostrarError(data.message || 'Código incorrecto o vencido.');
+                    return;
+                }
+                mostrarVistaLogin('login');
+                document.getElementById('email').value = email;
+                mostrarInfo(data.message);
+            } catch (_) {
+                mostrarError('Error de conexión.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Restablecer Contraseña';
+            }
+        });
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
+        }
     </script>
 </body>
 </html>

@@ -4,7 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" id="meta-theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" id="meta-apple-icon" href="/pwa-icon.svg">
     <title>Carnet Digital de Mascota · MascotasIADev</title>
+    <script>
+        (function () {
+            const m = window.location.pathname.match(/\/mi-mascota\/([a-f0-9]+)/i);
+            if (!m) return;
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = `/mi-mascota/${m[1].toLowerCase()}/manifest.json`;
+            document.head.appendChild(link);
+        })();
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -67,6 +81,23 @@
                 </a>
             </div>
         </header>
+
+        <!-- Banner discreto para guardar como App en el celular -->
+        <div id="banner-pwa-carnet" class="hidden bg-white border border-slate-200/90 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-xs font-extrabold text-slate-900 truncate">Guarda el Carnet en tu pantalla</p>
+                    <p class="text-[11px] text-slate-500 truncate">Ábrelo en 1 toque incluso sin señal.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="instalarCarnetPwa()" class="btn-brand px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer">Instalar</button>
+                <button onclick="ocultarBannerPwa()" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer" title="Ocultar"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+        </div>
 
         <!-- Monitor Pet Spa en vivo (solo visible si la mascota está hoy en peluquería) -->
         <section id="banner-spa-vivo" class="hidden bg-white rounded-3xl border-2 border-purple-300 p-5 shadow-md space-y-3">
@@ -186,9 +217,27 @@
         </footer>
     </div>
 
+    <!-- MODAL: GUÍA INSTALACIÓN IPHONE / SAFARI -->
+    <div id="modal-ios-carnet" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+        <div class="bg-white text-slate-800 rounded-3xl w-full max-w-sm p-6 shadow-2xl space-y-4 text-xs">
+            <div class="flex items-start justify-between gap-2">
+                <h3 class="text-base font-extrabold text-slate-900">Guarda el Carnet en tu iPhone</h3>
+                <button onclick="document.getElementById('modal-ios-carnet').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-xmark text-base"></i></button>
+            </div>
+            <ol class="space-y-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-4 font-semibold text-slate-700">
+                <li>1. Toca el botón <strong>Compartir</strong> <i class="fa-solid fa-arrow-up-from-bracket text-blue-600 mx-1"></i> en Safari.</li>
+                <li>2. Elige <strong>"Agregar a inicio"</strong> <i class="fa-regular fa-square-plus text-blue-600 mx-1"></i> y pulsa <strong>Agregar</strong>.</li>
+            </ol>
+            <button onclick="document.getElementById('modal-ios-carnet').classList.add('hidden')" class="w-full btn-brand py-2.5 rounded-xl font-bold cursor-pointer">¡Listo!</button>
+        </div>
+    </div>
+
     <script>
         let dataCarnet = null;
+        let deferredCarnetPrompt = null;
         const token = extraerToken();
+        const esStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        const esIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
         function extraerToken() {
             const m = window.location.pathname.match(/\/mi-mascota\/([a-f0-9]+)/i);
@@ -208,6 +257,30 @@
             el.textContent = msg;
             box.appendChild(el);
             setTimeout(() => el.remove(), 3600);
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredCarnetPrompt = e;
+            if (!esStandalone && !sessionStorage.getItem('pwa_carnet_dismissed')) {
+                document.getElementById('banner-pwa-carnet')?.classList.remove('hidden');
+            }
+        });
+
+        function ocultarBannerPwa() {
+            sessionStorage.setItem('pwa_carnet_dismissed', '1');
+            document.getElementById('banner-pwa-carnet')?.classList.add('hidden');
+        }
+
+        async function instalarCarnetPwa() {
+            if (deferredCarnetPrompt) {
+                deferredCarnetPrompt.prompt();
+                await deferredCarnetPrompt.userChoice;
+                deferredCarnetPrompt = null;
+                ocultarBannerPwa();
+            } else if (esIos) {
+                document.getElementById('modal-ios-carnet').classList.remove('hidden');
+            }
         }
 
         function cambiarTab(tab, btn) {
@@ -242,8 +315,17 @@
             const p = dataCarnet;
             const c = p.clinica || {};
 
-            if (c.colorPrimario) document.documentElement.style.setProperty('--brand-primary', c.colorPrimario);
+            if (c.colorPrimario) {
+                document.documentElement.style.setProperty('--brand-primary', c.colorPrimario);
+                document.getElementById('meta-theme-color')?.setAttribute('content', c.colorPrimario);
+                const iconEl = document.getElementById('meta-apple-icon');
+                if (iconEl) iconEl.href = `/pwa-icon.svg?color=${encodeURIComponent(c.colorPrimario)}`;
+            }
             if (c.colorSecundario) document.documentElement.style.setProperty('--brand-secondary', c.colorSecundario);
+
+            if (esIos && !esStandalone && !sessionStorage.getItem('pwa_carnet_dismissed')) {
+                document.getElementById('banner-pwa-carnet')?.classList.remove('hidden');
+            }
 
             document.title = `Carnet de ${p.nombre} · ${c.nombreNegocio || 'MascotasIADev'}`;
             document.getElementById('cli-nombre').textContent = c.nombreNegocio || 'Veterinaria';
@@ -261,7 +343,6 @@
                 waBtn.classList.add('flex');
             }
 
-            // Identidad mascota
             document.getElementById('pet-nombre').textContent = p.nombre;
             document.getElementById('pet-detalles').textContent = `${p.especie.toUpperCase()} · ${p.raza || 'Mestizo'}${p.pesoKg ? ' · ' + p.pesoKg + ' kg' : ''}${p.esterilizado ? ' · Esterilizado' : ''}`;
             document.getElementById('pet-dueno').textContent = p.duenoNombre ? `Familia: ${p.duenoNombre}` : '';
@@ -275,7 +356,8 @@
             const boxMed = document.getElementById('pet-alertas-medicas');
             if (p.alergias || p.condicionesMedicas) {
                 boxMed.innerHTML = `
-                    ${p.alergias ? `<p>⚠️ <strong>Alergias:</strong> ${escapeHtml(p.alergias)}</p>` : ''} ${p.condicionesMedicas ? `<p>🩺 <strong>Condición:</strong> ${escapeHtml(p.condicionesMedicas)}</p>` : ''}
+                    ${p.alergias ? `<p>⚠️ <strong>Alergias:</strong> ${escapeHtml(p.alergias)}</p>` : ''}
+                    ${p.condicionesMedicas ? `<p>🩺 <strong>Condición:</strong> ${escapeHtml(p.condicionesMedicas)}</p>` : ''}
                 `;
                 boxMed.classList.remove('hidden');
             } else {
@@ -522,6 +604,9 @@
             }
         }
 
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
+        }
         cargarCarnet();
     </script>
 </body>

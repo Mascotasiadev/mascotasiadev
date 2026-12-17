@@ -32,6 +32,7 @@ const posRoutes = require('./src/routes/posRoutes');
 
 const Tenant = require('./src/models/Tenant');
 const User = require('./src/models/User');
+const Pet = require('./src/models/Pet');
 const { slugify } = require('./src/utils/crypto');
 
 const app = express();
@@ -62,7 +63,96 @@ app.use((req, res, next) => {
     next();
 });
 
-// 2. ESTÁTICOS Y RUTAS DE PANTALLAS
+// 2. SERVICE WORKER + ÍCONO Y MANIFIESTOS PWA MARCA BLANCA
+app.get('/sw.js', (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Service-Worker-Allowed', '/');
+    res.sendFile(path.join(__dirname, 'public', 'sw.js'));
+});
+
+app.get('/pwa-icon.svg', (req, res) => {
+    const rawColor = String(req.query.color || '#2563eb').trim();
+    const color = /^#[0-9A-Fa-f]{6}$/.test(rawColor) ? rawColor : '#2563eb';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <rect width="512" height="512" rx="112" fill="${color}"/>
+        <g fill="#ffffff">
+            <circle cx="164" cy="196" r="40"/>
+            <circle cx="256" cy="152" r="42"/>
+            <circle cx="348" cy="196" r="40"/>
+            <circle cx="128" cy="284" r="34"/>
+            <path d="M256 232c-56 0-104 48-104 100 0 36 28 58 62 58 18 0 30-6 42-6s24 6 42 6c34 0 62-22 62-58 0-52-48-100-104-100z"/>
+        </g>
+    </svg>`;
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.status(200).send(svg);
+});
+
+app.get('/c/:slug/manifest.json', async (req, res) => {
+    try {
+        const slug = String(req.params.slug || '').trim().toLowerCase();
+        const tenant = await Tenant.findOne({ slug }).select('nombreNegocio slug branding').lean();
+        const nombre = tenant?.nombreNegocio || 'MascotasIA';
+        const color = /^#[0-9A-Fa-f]{6}$/.test(tenant?.branding?.colorPrimario || '') ? tenant.branding.colorPrimario : '#2563eb';
+
+        res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+        res.status(200).json({
+            name: nombre,
+            short_name: nombre.slice(0, 16),
+            description: tenant?.branding?.eslogan || 'Citas, catálogo y atención 24/7 para tu mascota.',
+            start_url: `/c/${encodeURIComponent(slug)}`,
+            scope: `/c/${encodeURIComponent(slug)}`,
+            display: 'standalone',
+            background_color: '#ffffff',
+            theme_color: color,
+            icons: [{
+                src: `/pwa-icon.svg?color=${encodeURIComponent(color)}`,
+                sizes: 'any',
+                type: 'image/svg+xml',
+                purpose: 'any maskable'
+            }]
+        });
+    } catch (_) {
+        res.sendStatus(404);
+    }
+});
+
+app.get('/mi-mascota/:token/manifest.json', async (req, res) => {
+    try {
+        const token = String(req.params.token || '').trim().toLowerCase();
+        if (!/^[a-f0-9]{48}$/.test(token)) return res.sendStatus(404);
+
+        const pet = await Pet.findOne({ ownerAccessToken: token, activo: true }).select('nombre tenantId').lean();
+        if (!pet) return res.sendStatus(404);
+
+        const tenant = await Tenant.findOne({ tenantId: pet.tenantId }).select('nombreNegocio branding').lean();
+        const color = /^#[0-9A-Fa-f]{6}$/.test(tenant?.branding?.colorPrimario || '') ? tenant.branding.colorPrimario : '#2563eb';
+
+        res.setHeader('Referrer-Policy', 'no-referrer');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+        res.status(200).json({
+            name: `Carnet de ${pet.nombre} · ${tenant?.nombreNegocio || 'MascotasIA'}`,
+            short_name: pet.nombre.slice(0, 14),
+            description: 'Carnet digital de vacunas, citas, recetas y placa QR.',
+            start_url: `/mi-mascota/${token}`,
+            scope: `/mi-mascota/${token}`,
+            display: 'standalone',
+            background_color: '#f1f5f9',
+            theme_color: color,
+            icons: [{
+                src: `/pwa-icon.svg?color=${encodeURIComponent(color)}`,
+                sizes: 'any',
+                type: 'image/svg+xml',
+                purpose: 'any maskable'
+            }]
+        });
+    } catch (_) {
+        res.sendStatus(404);
+    }
+});
+
+// 3. ESTÁTICOS Y RUTAS DE PANTALLAS
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/', (req, res) => res.redirect('/login'));
@@ -77,7 +167,7 @@ app.get('/mi-mascota/:token', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'carnet.html'));
 });
 
-// 3. API BLINDADA (Rate Limit + Anti-CSRF)
+// 4. API BLINDADA (Rate Limit + Anti-CSRF)
 app.use('/api', generalApiLimiter);
 app.use('/api', verifySameOrigin);
 app.use('/api/auth', authRoutes);
@@ -111,7 +201,7 @@ app.use((err, req, res, next) => {
     res.status(500).json({ success: false, message: 'Error interno del servidor.' });
 });
 
-// 4. SEMILLA SEGURA INICIAL
+// 5. SEMILLA SEGURA INICIAL
 async function inicializarDatosBase() {
     const superEmail = (process.env.SUPERADMIN_EMAIL || 'superadmin@mascotasia.demo').trim().toLowerCase();
     const superPass = process.env.SUPERADMIN_PASSWORD || 'SuperAdmin#2026!';
@@ -140,8 +230,10 @@ async function inicializarDatosBase() {
             pais: 'EC',
             ciudad: 'Quito, Ecuador',
             telefonoWhatsAppPublico: '593983881967',
+            fiscal: { responsableIva: true },
             bancos: 'Banco Pichincha Cta. Corriente #2100456789 · Envíanos el comprobante por aquí.',
             modulos: { vet: true, spa: true, shop: true, guarderia: true, domicilios: true },
+            mensajeria: { modo: 'express' },
             erp: 'Excel / CSV Manual',
             activo: true
         });
@@ -172,7 +264,7 @@ mongoose.connect(process.env.MONGO_URI)
         await inicializarDatosBase();
 
         app.listen(PORT, () => {
-            console.log(`🚀 MascotasIADev blindado (v4.0 POS) corriendo en http://localhost:${PORT}`);
+            console.log(`🚀 MascotasIADev blindado (v4.5) corriendo en http://localhost:${PORT}`);
         });
     })
     .catch(err => {

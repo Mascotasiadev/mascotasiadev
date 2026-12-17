@@ -7,6 +7,7 @@ const AuditLog = require('../models/AuditLog');
 const { requireAuth, requireRole, resolveTenantScope } = require('../middleware/auth');
 const { encryptText, slugify } = require('../utils/crypto');
 const { registrarAuditoria } = require('../utils/audit');
+const { estaResendConfigurado, enviarCredencialesTemporales } = require('../utils/mailer');
 
 async function generarSlugUnico(nombreBase) {
     const base = slugify(nombreBase);
@@ -19,12 +20,18 @@ async function generarSlugUnico(nombreBase) {
     return candidato;
 }
 
+function construirBaseUrl(req) {
+    const protocol = req.headers['x-forwarded-proto'] || req.protocol;
+    const host = req.headers['x-forwarded-host'] || req.get('host');
+    return `${protocol}://${host}`;
+}
+
 // 1. PORTAL PÚBLICO SEGURO (/c/:slug)
 router.get('/public/:slug', async (req, res) => {
     try {
         const slug = String(req.params.slug || '').trim().toLowerCase();
         const tenant = await Tenant.findOne({ slug })
-            .select('tenantId slug nombreNegocio pais ciudad direccion telefonoWhatsAppPublico bancos horario modulos branding iaControl activo')
+            .select('tenantId slug nombreNegocio pais ciudad direccion telefonoWhatsAppPublico bancos horario modulos branding fiscal iaControl activo')
             .lean();
 
         if (!tenant) {
@@ -53,6 +60,7 @@ router.get('/public/:slug', async (req, res) => {
                 horario: tenant.horario,
                 modulos: tenant.modulos,
                 branding: tenant.branding,
+                fiscal: tenant.fiscal || { responsableIva: true },
                 activo: tenant.activo,
                 iaDisponible,
                 turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || '',
@@ -106,11 +114,12 @@ router.put('/me/config', requireAuth, requireRole('superadmin', 'admin_tienda'),
             bancos,
             horario,
             branding,
+            fiscal,
+            mensajeria,
             whatsappApi,
             confirmPassword
         } = req.body;
 
-        // Detectar cambios críticos anti-fraude (cuentas bancarias o credenciales API Meta)
         const cambiaBancos = bancos !== undefined && String(bancos).trim() !== String(tenant.bancos || '').trim();
         const cambiaWappApi = Boolean(whatsappApi && (
             (whatsappApi.usaApiPropia !== undefined && Boolean(whatsappApi.usaApiPropia) !== Boolean(tenant.whatsappApi?.usaApiPropia)) ||
@@ -139,6 +148,11 @@ router.put('/me/config', requireAuth, requireRole('superadmin', 'admin_tienda'),
         if (telefonoWhatsAppPublico !== undefined) tenant.telefonoWhatsAppPublico = String(telefonoWhatsAppPublico).replace(/[^\d+]/g, '');
         if (emailContacto !== undefined) tenant.emailContacto = String(emailContacto).trim();
         if (bancos !== undefined) tenant.bancos = String(bancos).trim();
+
+        if (fiscal && typeof fiscal === 'object' && fiscal.responsableIva !== undefined) {
+            tenant.fiscal = tenant.fiscal || {};
+            tenant.fiscal.responsableIva = Boolean(fiscal.responsableIva);
+        }
 
         if (horario && typeof horario === 'object') {
             if (horario.apertura !== undefined) tenant.horario.apertura = Math.max(0, Math.min(23, parseInt(horario.apertura, 10)));
@@ -172,8 +186,28 @@ router.put('/me/config', requireAuth, requireRole('superadmin', 'admin_tienda'),
             if (branding.mensajeBienvenida !== undefined) tenant.branding.mensajeBienvenida = String(branding.mensajeBienvenida).trim().slice(0, 220);
         }
 
+        if (mensajeria && typeof mensajeria === 'object') {
+            tenant.mensajeria = tenant.mensajeria || {};
+            if (['express', 'cloud_api'].includes(mensajeria.modo)) {
+                tenant.mensajeria.modo = mensajeria.modo;
+            }
+            if (mensajeria.plantillas && typeof mensajeria.plantillas === 'object') {
+                const claves = ['bienvenida_carnet', 'recordatorio_cita', 'recordatorio_vacuna', 'spa_listo', 'cliente_inactivo', 'promocion'];
+                tenant.mensajeria.plantillas = tenant.mensajeria.plantillas || {};
+                for (const k of claves) {
+                    if (mensajeria.plantillas[k] !== undefined) {
+                        tenant.mensajeria.plantillas[k] = String(mensajeria.plantillas[k]).trim().slice(0, 400);
+                    }
+                }
+            }
+        }
+
         if (whatsappApi && typeof whatsappApi === 'object') {
-            if (whatsappApi.usaApiPropia !== undefined) tenant.whatsappApi.usaApiPropia = Boolean(whatsappApi.usaApiPropia);
+            if (whatsappApi.usaApiPropia !== undefined) {
+                tenant.whatsappApi.usaApiPropia = Boolean(whatsappApi.usaApiPropia);
+                tenant.mensajeria = tenant.mensajeria || {};
+                tenant.mensajeria.modo = tenant.whatsappApi.usaApiPropia ? 'cloud_api' : 'express';
+            }
             if (whatsappApi.phoneNumberId !== undefined) tenant.whatsappApi.phoneNumberId = String(whatsappApi.phoneNumberId).trim();
             if (whatsappApi.tokenPlano && String(whatsappApi.tokenPlano).trim().length > 10) {
                 tenant.whatsappApi.tokenCifrado = encryptText(String(whatsappApi.tokenPlano).trim());
@@ -202,11 +236,30 @@ router.put('/me/config', requireAuth, requireRole('superadmin', 'admin_tienda'),
 // 5. RUTAS EXCLUSIVAS DE SUPERADMIN HQ
 router.get('/', requireAuth, requireRole('superadmin'), async (req, res) => {
     try {
-        const tenants = await Tenant.find().sort({ fechaCreacion: -1 }).lean();
+        const [tenants, admins] = await Promise.all([
+            Tenant.find().sort({ fechaCreacion: -1 }).lean(),
+            User.find({ rol: 'admin_tienda' })
+                .select('_id tenantId nombre email mustChangePassword ultimoAcceso activo')
+                .lean()
+        ]);
+
+        const mapAdmins = new Map();
+        for (const u of admins) {
+            if (u.tenantId && !mapAdmins.has(u.tenantId)) {
+                mapAdmins.set(u.tenantId, u);
+            }
+        }
+
+        const data = tenants.map(t => ({
+            ...t,
+            adminUser: mapAdmins.get(t.tenantId) || null
+        }));
+
         res.status(200).json({
             success: true,
             aiGlobalEnabled: process.env.AI_GLOBAL_ENABLED !== 'false',
-            data: tenants
+            resendConfigured: estaResendConfigurado(),
+            data
         });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Error interno del servidor' });
@@ -217,26 +270,38 @@ router.post('/create', requireAuth, requireRole('superadmin'), async (req, res) 
     try {
         const {
             tenantId, nombreNegocio, pais, ciudad, telefonoWhatsAppPublico,
-            modulos, erp, adminNombre, adminEmail, adminPassword
+            responsableIva, modulos, erp, adminNombre, adminEmail, adminPassword
         } = req.body;
 
         if (!nombreNegocio || !tenantId) {
             return res.status(400).json({ success: false, message: 'Falta nombre del negocio o Tenant ID.' });
         }
-        if (await Tenant.findOne({ tenantId: String(tenantId).trim() })) {
+
+        const tidLimpio = String(tenantId).trim();
+        if (await Tenant.findOne({ tenantId: tidLimpio })) {
             return res.status(400).json({ success: false, message: 'Este Tenant ID ya está registrado.' });
+        }
+
+        const emailLimpio = adminEmail ? String(adminEmail).trim().toLowerCase() : '';
+        if (emailLimpio && (await User.findOne({ email: emailLimpio }))) {
+            return res.status(400).json({ success: false, message: 'Ya existe un usuario registrado con ese correo electrónico.' });
         }
 
         const esCO = pais === 'CO';
         const slug = await generarSlugUnico(nombreNegocio);
+        const telLimpio = String(telefonoWhatsAppPublico || '').replace(/[^\d+]/g, '');
 
         const nuevoTenant = await Tenant.create({
-            tenantId: String(tenantId).trim(),
+            tenantId: tidLimpio,
             slug,
             nombreNegocio: String(nombreNegocio).trim(),
             pais: esCO ? 'CO' : 'EC',
             ciudad: String(ciudad || (esCO ? 'Bogotá, Colombia' : 'Quito, Ecuador')).trim(),
-            telefonoWhatsAppPublico: String(telefonoWhatsAppPublico || '').replace(/[^\d+]/g, ''),
+            telefonoWhatsAppPublico: telLimpio,
+            emailContacto: emailLimpio,
+            fiscal: {
+                responsableIva: responsableIva !== undefined ? Boolean(responsableIva) : true
+            },
             modulos: {
                 vet: Boolean(modulos?.vet),
                 spa: Boolean(modulos?.spa),
@@ -244,6 +309,7 @@ router.post('/create', requireAuth, requireRole('superadmin'), async (req, res) 
                 guarderia: Boolean(modulos?.guarderia),
                 domicilios: Boolean(modulos?.domicilios)
             },
+            mensajeria: { modo: 'express' },
             plan: {
                 tipo: 'emprendedor',
                 precioMensual: esCO ? 39900 : 11.99,
@@ -253,29 +319,65 @@ router.post('/create', requireAuth, requireRole('superadmin'), async (req, res) 
             activo: true
         });
 
-        let usuarioCreado = null;
-        if (adminEmail && adminPassword && String(adminPassword).length >= 8) {
-            const emailLimpio = String(adminEmail).trim().toLowerCase();
-            if (!(await User.findOne({ email: emailLimpio }))) {
-                const passwordHash = await User.hashPassword(adminPassword);
-                usuarioCreado = await User.create({
-                    tenantId: nuevoTenant.tenantId,
-                    nombre: String(adminNombre || `Admin ${nombreNegocio}`).trim(),
-                    email: emailLimpio,
-                    passwordHash,
-                    rol: 'admin_tienda',
-                    activo: true
-                });
+        const baseUrl = construirBaseUrl(req);
+        const loginUrl = `${baseUrl}/login`;
+        const portalUrl = `${baseUrl}/c/${nuevoTenant.slug}`;
+
+        let credencialesIniciales = null;
+        if (emailLimpio) {
+            const usarTemporal = !adminPassword || String(adminPassword).trim().length === 0;
+            const clavePlano = usarTemporal ? User.generarClaveTemporal() : String(adminPassword);
+
+            if (clavePlano.length < 8) {
+                return res.status(400).json({ success: false, message: 'Si ingresas clave manual, debe tener al menos 8 caracteres.' });
             }
+
+            const passwordHash = await User.hashPassword(clavePlano);
+            const usuarioCreado = await User.create({
+                tenantId: nuevoTenant.tenantId,
+                nombre: String(adminNombre || `Dueño ${nombreNegocio}`).trim(),
+                email: emailLimpio,
+                passwordHash,
+                rol: 'admin_tienda',
+                mustChangePassword: true,
+                tempPasswordExpiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000),
+                activo: true
+            });
+
+            const emailRes = await enviarCredencialesTemporales({
+                to: usuarioCreado.email,
+                nombre: usuarioCreado.nombre,
+                nombreNegocio: nuevoTenant.nombreNegocio,
+                tempPassword: clavePlano,
+                loginUrl,
+                portalUrl
+            });
+
+            credencialesIniciales = {
+                nombre: usuarioCreado.nombre,
+                email: usuarioCreado.email,
+                tempPassword: clavePlano,
+                expiraHoras: 72,
+                telefonoWhatsApp: nuevoTenant.telefonoWhatsAppPublico || '',
+                nombreNegocio: nuevoTenant.nombreNegocio,
+                loginUrl,
+                portalUrl,
+                emailSent: emailRes.sent,
+                emailReason: emailRes.reason || null
+            };
         }
 
-        await registrarAuditoria(req, { tenantId: nuevoTenant.tenantId, accion: 'TENANT_CREATED', detalles: { slug, pais: nuevoTenant.pais } });
+        await registrarAuditoria(req, {
+            tenantId: nuevoTenant.tenantId,
+            accion: 'TENANT_CREATED',
+            detalles: { slug, pais: nuevoTenant.pais, responsableIva: nuevoTenant.fiscal.responsableIva }
+        });
 
         res.status(201).json({
             success: true,
             message: 'Negocio creado con éxito en MongoDB.',
             data: nuevoTenant,
-            adminCreado: usuarioCreado ? usuarioCreado.email : null
+            credencialesIniciales
         });
     } catch (error) {
         console.error('❌ Error al crear tenant:', error.message);
@@ -283,15 +385,81 @@ router.post('/create', requireAuth, requireRole('superadmin'), async (req, res) 
     }
 });
 
+// Restablecer clave temporal del dueño de una tienda (1 clic desde SuperAdmin HQ)
+router.post('/:tenantId/reset-admin-password', requireAuth, requireRole('superadmin'), async (req, res) => {
+    try {
+        const tenant = await Tenant.findOne({ tenantId: req.params.tenantId }).lean();
+        if (!tenant) return res.status(404).json({ success: false, message: 'Negocio no encontrado.' });
+
+        const admin = await User.findOne({ tenantId: tenant.tenantId, rol: 'admin_tienda' });
+        if (!admin) {
+            return res.status(404).json({ success: false, message: 'Esta tienda no tiene un usuario dueño (admin_tienda) creado todavía.' });
+        }
+
+        const tempPassword = User.generarClaveTemporal();
+        admin.passwordHash = await User.hashPassword(tempPassword);
+        admin.mustChangePassword = true;
+        admin.tempPasswordExpiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+        admin.intentosFallidos = 0;
+        admin.bloqueadoHasta = null;
+        admin.tokenVersion = (admin.tokenVersion || 0) + 1;
+        await admin.save();
+
+        const baseUrl = construirBaseUrl(req);
+        const loginUrl = `${baseUrl}/login`;
+        const portalUrl = `${baseUrl}/c/${tenant.slug}`;
+
+        const emailRes = await enviarCredencialesTemporales({
+            to: admin.email,
+            nombre: admin.nombre,
+            nombreNegocio: tenant.nombreNegocio,
+            tempPassword,
+            loginUrl,
+            portalUrl,
+            esRestablecimiento: true
+        });
+
+        await registrarAuditoria(req, {
+            tenantId: tenant.tenantId,
+            accion: 'ADMIN_TEMP_PASSWORD_RESET',
+            detalles: { email: admin.email, emailSent: emailRes.sent }
+        });
+
+        res.status(200).json({
+            success: true,
+            message: 'Clave temporal de 72h generada para el dueño.',
+            credencialesIniciales: {
+                nombre: admin.nombre,
+                email: admin.email,
+                tempPassword,
+                expiraHoras: 72,
+                telefonoWhatsApp: tenant.telefonoWhatsAppPublico || '',
+                nombreNegocio: tenant.nombreNegocio,
+                loginUrl,
+                portalUrl,
+                emailSent: emailRes.sent,
+                emailReason: emailRes.reason || null
+            }
+        });
+    } catch (error) {
+        console.error('❌ Error restableciendo clave admin:', error.message);
+        res.status(500).json({ success: false, message: 'Error restableciendo clave.' });
+    }
+});
+
 router.put('/update/:tenantId', requireAuth, requireRole('superadmin'), async (req, res) => {
     try {
-        const { modulos, activo, erp, pais, recargaChats, reiniciarContadorIA } = req.body;
+        const { modulos, activo, erp, pais, responsableIva, recargaChats, reiniciarContadorIA } = req.body;
         const tenant = await Tenant.findOne({ tenantId: req.params.tenantId });
         if (!tenant) return res.status(404).json({ success: false, message: 'Negocio no encontrado' });
 
         if (modulos) tenant.modulos = { ...tenant.modulos.toObject(), ...modulos };
         if (activo !== undefined) tenant.activo = Boolean(activo);
         if (erp) tenant.erp = erp;
+        if (responsableIva !== undefined) {
+            tenant.fiscal = tenant.fiscal || {};
+            tenant.fiscal.responsableIva = Boolean(responsableIva);
+        }
         if (pais && ['EC', 'CO'].includes(pais)) {
             tenant.pais = pais;
             tenant.plan.moneda = pais === 'CO' ? 'COP' : 'USD';
