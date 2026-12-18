@@ -41,6 +41,12 @@
                 <span>Inicio (Hoy)</span>
             </button>
 
+            <button id="nav-agenda" data-require-any-mod="vet,spa,guarderia" data-vista="vista-agenda" onclick="mostrarVista('vista-agenda', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                <i class="fa-solid fa-calendar-days w-4 text-center text-indigo-600"></i>
+                <span>Agenda</span>
+                <span id="badge-agenda-count" class="ml-auto bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5 rounded-full text-[10px]">0</span>
+            </button>
+
             <button id="nav-pos" data-vista="vista-pos" onclick="mostrarVista('vista-pos', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
                 <i class="fa-solid fa-cash-register w-4 text-center text-emerald-600"></i>
                 <span>Cobrar (Caja)</span>

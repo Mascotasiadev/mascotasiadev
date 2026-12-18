@@ -94,7 +94,7 @@ async function ejecutarHerramientaCalendario(nombreFuncion, args = {}, tenantId,
             const citasActivas = await Appointment.countDocuments({
                 tenantId,
                 clienteTelefono: fromPhone,
-                estado: { $in: ['Pendiente', 'Confirmada'] },
+                estado: { $in: ['Pendiente', 'Confirmada', 'En Curso'] },
                 fechaInicio: { $gte: new Date() }
             });
 
@@ -123,16 +123,23 @@ async function ejecutarHerramientaCalendario(nombreFuncion, args = {}, tenantId,
                 return { estado: 'ocupado', mensaje: 'Ese horario acaba de ocuparse. Por favor consulta otra hora disponible.' };
             }
 
+            const modulosValidos = ['veterinaria', 'spa', 'guarderia', 'domicilios'];
+            const moduloCita = modulosValidos.includes(item?.modulo) ? item.modulo : 'general';
             const nombreCliente = String(args.nombre_dueno || args['nombre_dueño'] || 'Cliente').trim().slice(0, 80);
+
             const nuevaCita = await Appointment.create({
                 tenantId,
                 clienteTelefono: fromPhone,
                 nombreCliente,
                 nombreMascota: String(args.nombre_mascota || 'Mascota').trim().slice(0, 60),
                 servicio: item ? item.nombre : String(args.servicio).trim().slice(0, 100),
+                modulo: moduloCita,
                 fechaInicio,
                 fechaFin,
+                duracionMinutos: duracion,
                 estado: 'Confirmada',
+                origen: 'ia',
+                creadoPor: 'Asistente IA',
                 notasIA: String(args.notas || '').trim().slice(0, 200)
             });
 

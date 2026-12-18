@@ -141,6 +141,7 @@ function mostrarVista(idVista, btn) {
 
     actualizarBarraConfig(idVista);
 
+    if (idVista === 'vista-agenda' && typeof cargarAgenda === 'function') cargarAgenda();
     if (idVista === 'vista-seguridad' && typeof cargarAuditoria === 'function') cargarAuditoria();
     if (idVista === 'vista-mascotas' && typeof cargarMascotas === 'function') cargarMascotas();
     if (idVista === 'vista-spa' && typeof cargarSpa === 'function') cargarSpa();
@@ -223,6 +224,9 @@ function aplicarPanelCamaleon() {
     }
 
     if (window.PanelState.vistaActual === 'vista-spa' && !mod.spa) {
+        mostrarVista('vista-resumen');
+    }
+    if (window.PanelState.vistaActual === 'vista-agenda' && !(mod.vet || mod.spa || mod.guarderia)) {
         mostrarVista('vista-resumen');
     }
 
@@ -369,6 +373,7 @@ async function cargarResumen() {
         const d = json.data;
         const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
         setTxt('kpi-citas-hoy', d.citasHoy.length);
+        setTxt('badge-agenda-count', d.citasHoy.length);
         setTxt('kpi-total-leads', d.totalLeads);
         setTxt('kpi-total-catalogo', d.totalCatalogo);
         setTxt('kpi-stock-critico', d.stockCritico);
@@ -378,10 +383,12 @@ async function cargarResumen() {
         if (!cont) return;
         if (d.citasHoy.length === 0) {
             cont.innerHTML = `
-                <div class="text-center py-8 text-slate-400">
-                    <i class="fa-regular fa-calendar text-2xl mb-2 opacity-60"></i>
+                <div class="text-center py-8 text-slate-400 space-y-2.5">
+                    <i class="fa-regular fa-calendar text-2xl opacity-60"></i>
                     <p class="text-xs font-semibold">No tienes citas programadas para hoy (${escapeHtml(d.fechaLocal)}).</p>
-                    <p class="text-[11px] mt-1">Comparte tu enlace público o prueba agendar desde el Simulador IA.</p>
+                    <button type="button" onclick="irAVista('vista-agenda')" class="btn-brand px-3.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer">
+                        Abrir Agenda Visual →
+                    </button>
                 </div>
             `;
             return;
@@ -392,7 +399,7 @@ async function cargarResumen() {
                 timeZone: 'America/Guayaquil', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
             }).format(new Date(c.fechaInicio));
             return `
-                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3">
+                <div onclick="irAVista('vista-agenda')" class="p-3.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 flex items-center justify-between gap-3 cursor-pointer transition">
                     <div class="flex items-center gap-3 min-w-0">
                         <span class="px-2.5 py-1 rounded-lg btn-brand font-mono text-xs font-bold shrink-0">${hora}</span>
                         <div class="min-w-0">

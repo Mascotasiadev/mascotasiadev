@@ -1,0 +1,215 @@
+<section id="vista-agenda" class="hidden space-y-5 max-w-6xl mx-auto">
+    <!-- Encabezado -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Agenda Visual</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Citas manuales y agendadas por tu Recepcionista IA sincronizadas sin cruces de horario.</p>
+        </div>
+        <button onclick="abrirModalCita()" class="btn-brand px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center gap-2 self-start sm:self-auto cursor-pointer">
+            <i class="fa-solid fa-calendar-plus"></i> Nueva Cita
+        </button>
+    </div>
+
+    <!-- Barra de navegación de fecha, vista Día/Semana y filtro Multi-Doctor -->
+    <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
+                <button type="button" onclick="moverFechaAgenda(-1)" class="px-3 py-2 hover:bg-slate-200/70 text-slate-700 cursor-pointer" title="Anterior">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
+                <button type="button" onclick="irAHoyAgenda()" class="px-3 py-2 font-bold text-slate-700 hover:bg-slate-200/70 border-x border-slate-200 cursor-pointer">
+                    Hoy
+                </button>
+                <button type="button" onclick="moverFechaAgenda(1)" class="px-3 py-2 hover:bg-slate-200/70 text-slate-700 cursor-pointer" title="Siguiente">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </button>
+            </div>
+
+            <input id="agenda-fecha-picker" type="date" onchange="seleccionarFechaAgenda(this.value)"
+                class="border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-700 outline-none focus:border-blue-500">
+
+            <span id="agenda-rango-label" class="font-extrabold text-slate-800 capitalize ml-1">Cargando...</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <select id="agenda-filtro-prof" onchange="renderizarAgenda()"
+                class="border border-slate-200 rounded-xl px-3 py-2 font-semibold text-slate-700 bg-white outline-none focus:border-blue-500">
+                <option value="todos">👥 Todos los profesionales</option>
+            </select>
+
+            <div class="inline-flex bg-slate-100 p-1 rounded-xl font-bold">
+                <button id="btn-vista-dia" type="button" onclick="cambiarModoVistaAgenda('dia')" class="btn-brand px-3 py-1.5 rounded-lg cursor-pointer transition">Día</button>
+                <button id="btn-vista-semana" type="button" onclick="cambiarModoVistaAgenda('semana')" class="text-slate-600 px-3 py-1.5 rounded-lg cursor-pointer transition">Semana</button>
+            </div>
+
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 cursor-pointer pl-1">
+                <input id="agenda-mostrar-canceladas" type="checkbox" onchange="renderizarAgenda()" class="accent-blue-600">
+                <span>Ver canceladas</span>
+            </label>
+        </div>
+    </div>
+
+    <!-- Leyenda rápida y contador -->
+    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] px-1">
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">🏥 Veterinaria</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 font-bold border border-purple-200">✂️ Pet Spa</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 font-bold border border-sky-200">🏡 Guardería</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-bold border border-indigo-200">🤖 Agendada por IA</span>
+        </div>
+        <span id="agenda-resumen-count" class="font-bold text-slate-500">0 citas en vista</span>
+    </div>
+
+    <!-- Contenedor principal del calendario (Día o Semana) -->
+    <div id="agenda-contenedor" class="space-y-2">
+        <div class="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-400">
+            <i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i> Cargando calendario...
+        </div>
+    </div>
+
+    <!-- MODAL: CREAR / EDITAR / REPROGRAMAR CITA -->
+    <div id="modal-cita" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl w-full max-w-xl p-6 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4 text-xs">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h3 id="modal-cita-titulo" class="text-base font-extrabold text-slate-900">Nueva Cita</h3>
+                        <span id="modal-cita-origen" class="hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-700">🤖 IA</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-0.5">El horario se valida automáticamente para evitar choques con tu equipo y la IA.</p>
+                </div>
+                <button type="button" onclick="cerrarModalCita()" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div id="cita-error-box" class="hidden bg-red-50 border border-red-200 text-red-700 rounded-xl px-3.5 py-2.5 font-semibold leading-relaxed"></div>
+
+            <form id="form-cita" class="space-y-4">
+                <input type="hidden" id="cita-id">
+
+                <!-- Selector rápido de mascota existente -->
+                <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 space-y-3">
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Buscar mascota registrada (opcional)</label>
+                        <select id="cita-pet-select" onchange="autocompletarMascotaCita()"
+                            class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 font-semibold outline-none focus:border-blue-500">
+                            <option value="">— Cliente nuevo / escribir manualmente —</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Mascota *</label>
+                            <input id="cita-mascota" type="text" required placeholder="Ej. Max"
+                                class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Dueño *</label>
+                            <input id="cita-cliente" type="text" required placeholder="Nombre del cliente"
+                                class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">WhatsApp / Teléfono</label>
+                            <input id="cita-telefono" type="text" placeholder="5939..."
+                                class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 font-mono outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Servicio, módulo y duración -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Elegir del catálogo (autocompleta duración)</label>
+                        <select id="cita-servicio-select" onchange="autocompletarServicioCita()"
+                            class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white outline-none focus:border-blue-500">
+                            <option value="">— Escribir servicio personalizado —</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Servicio / Motivo *</label>
+                        <input id="cita-servicio" type="text" required placeholder="Ej. Vacunación anual / Baño completo"
+                            class="w-full border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Fecha *</label>
+                        <input id="cita-fecha" type="date" required
+                            class="w-full border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Hora inicio *</label>
+                        <input id="cita-hora" type="time" required step="300"
+                            class="w-full border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Duración (min)</label>
+                        <input id="cita-duracion" type="number" min="10" max="480" value="30"
+                            class="w-full border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Área / Línea</label>
+                        <select id="cita-modulo" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white outline-none">
+                            <option value="veterinaria">🏥 Veterinaria</option>
+                            <option value="spa">✂️ Pet Spa</option>
+                            <option value="guarderia">🏡 Guardería</option>
+                            <option value="domicilios">🚐 Domicilios</option>
+                            <option value="general">📅 General</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Profesional asignado</label>
+                        <select id="cita-profesional" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white outline-none">
+                            <option value="">Sin asignar (Agenda general)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Estado de la cita</label>
+                        <select id="cita-estado" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-bold outline-none">
+                            <option value="Confirmada">✅ Confirmada</option>
+                            <option value="Pendiente">⏳ Pendiente</option>
+                            <option value="En Curso">🩺 En Curso</option>
+                            <option value="Completada">🏁 Completada</option>
+                            <option value="Cancelada">❌ Cancelada</option>
+                            <option value="No Asistió">🚫 No Asistió</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Notas (alergias, indicaciones o comentarios)</label>
+                    <textarea id="cita-notas" rows="2" maxlength="400" placeholder="Ej. Traer carnet de vacunas / perro nervioso"
+                        class="w-full border border-slate-200 rounded-xl p-3 outline-none focus:border-blue-500"></textarea>
+                </div>
+
+                <label class="flex items-center gap-2 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 cursor-pointer">
+                    <input id="cita-sobrecupo" type="checkbox" class="accent-amber-600">
+                    <span>Permitir sobrecupo / urgencia (ignorar choque de horario si ya hay otra cita a esa hora)</span>
+                </label>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <button id="btn-cita-wapp" type="button" onclick="enviarRecordatorioCitaModal()"
+                            class="hidden bg-emerald-100 hover:bg-emerald-200 text-emerald-800 px-3 py-2 rounded-xl font-bold cursor-pointer items-center gap-1.5">
+                            <i class="fa-brands fa-whatsapp text-sm"></i> Recordar
+                        </button>
+                        <button id="btn-cita-eliminar" type="button" onclick="eliminarCitaActual()"
+                            class="hidden bg-red-50 hover:bg-red-100 text-red-600 px-3 py-2 rounded-xl font-bold cursor-pointer">
+                            <i class="fa-solid fa-trash mr-1"></i> Eliminar
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2 ml-auto">
+                        <button type="button" onclick="cerrarModalCita()" class="px-4 py-2 rounded-xl text-slate-500 hover:bg-slate-100 font-bold cursor-pointer">Cancelar</button>
+                        <button id="btn-cita-guardar" type="submit" class="btn-brand px-5 py-2.5 rounded-xl font-extrabold shadow-sm cursor-pointer">
+                            Guardar Cita
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
