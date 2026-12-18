@@ -31,6 +31,7 @@ const spaRoutes = require('./src/routes/spaRoutes');
 const posRoutes = require('./src/routes/posRoutes');
 const agendaRoutes = require('./src/routes/agendaRoutes');
 const hospitalRoutes = require('./src/routes/hospitalRoutes');
+const labRoutes = require('./src/routes/labRoutes');
 
 const Tenant = require('./src/models/Tenant');
 const User = require('./src/models/User');
@@ -49,6 +50,21 @@ app.use(helmetMiddleware);
 app.use(corsMiddleware);
 app.use(cookieParser());
 
+app.use((req, res, next) => {
+    console.log(`📡 [${req.method}] ${req.path}`);
+    next();
+});
+
+// Ruta aislada de Laboratorio e Imágenes (permite hasta 6MB para Rx/PDFs en Cloudinary sin relajar el resto del servidor)
+app.use(
+    '/api/labs',
+    express.json({ limit: '6mb' }),
+    noSqlSanitize,
+    generalApiLimiter,
+    verifySameOrigin,
+    labRoutes
+);
+
 app.use(express.json({
     limit: '150kb',
     verify: (req, res, buf) => {
@@ -59,11 +75,6 @@ app.use(express.json({
 }));
 
 app.use(noSqlSanitize);
-
-app.use((req, res, next) => {
-    console.log(`📡 [${req.method}] ${req.path}`);
-    next();
-});
 
 // 2. SERVICE WORKER + ÍCONO Y MANIFIESTOS PWA MARCA BLANCA
 app.get('/sw.js', (req, res) => {
@@ -202,6 +213,9 @@ app.use((err, req, res, next) => {
     if (err.message && err.message.includes('CORS')) {
         return res.status(403).json({ success: false, message: 'Origen no permitido.' });
     }
+    if (err.type === 'entity.too.large') {
+        return res.status(413).json({ success: false, message: 'El archivo adjunto excede el tamaño máximo permitido.' });
+    }
     res.status(500).json({ success: false, message: 'Error interno del servidor.' });
 });
 
@@ -268,7 +282,7 @@ mongoose.connect(process.env.MONGO_URI)
         await inicializarDatosBase();
 
         app.listen(PORT, () => {
-            console.log(`🚀 MascotasIADev blindado (v5.1) corriendo en http://localhost:${PORT}`);
+            console.log(`🚀 MascotasIADev blindado (v5.2) corriendo en http://localhost:${PORT}`);
         });
     })
     .catch(err => {

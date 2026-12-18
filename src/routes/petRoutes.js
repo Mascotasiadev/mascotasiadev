@@ -249,7 +249,6 @@ router.get('/public/carnet/:token', qrScanLimiter, async (req, res) => {
             .select('nombreNegocio slug ciudad direccion telefonoWhatsAppPublico horario branding')
             .lean();
 
-        // Buscar ticket activo de Pet Spa (si la mascota está hoy en peluquería)
         const telDigits = String(pet.dueno?.telefono || '').replace(/\D/g, '');
         const ultimos8 = telDigits.slice(-8);
         const nombreRegex = new RegExp(`^${escapeRegex(pet.nombre)}$`, 'i');
@@ -266,10 +265,9 @@ router.get('/public/carnet/:token', qrScanLimiter, async (req, res) => {
             .sort({ horaIngreso: -1 })
             .lean();
 
-        // Buscar próximas citas confirmadas de esta mascota
         const filtroCitas = {
             tenantId: pet.tenantId,
-            estado: { $in: ['Pendiente', 'Confirmada'] },
+            estado: { $in: ['Pendiente', 'Confirmada', 'En Curso'] },
             fechaInicio: { $gte: new Date(Date.now() - 2 * 60 * 60 * 1000) },
             $or: [{ nombreMascota: nombreRegex }]
         };
@@ -283,7 +281,6 @@ router.get('/public/carnet/:token', qrScanLimiter, async (req, res) => {
             .limit(8)
             .lean();
 
-        // Filtrar consultas para mostrar solo recetas e indicaciones aptas para el dueño
         const recetas = (pet.consultas || []).slice(0, 15).map(c => ({
             fecha: c.fecha,
             motivo: c.motivo,
@@ -292,6 +289,24 @@ router.get('/public/carnet/:token', qrScanLimiter, async (req, res) => {
             veterinarioNombre: c.veterinarioNombre || '',
             registroProfesional: c.registroProfesional || ''
         }));
+
+        // Exponer únicamente exámenes autorizados por la clínica para el Carnet Digital
+        const laboratorio = (pet.laboratorio || [])
+            .filter(ex => ex.visibleEnCarnet !== false)
+            .slice(0, 30)
+            .map(ex => ({
+                fecha: ex.fecha,
+                categoria: ex.categoria || 'otro',
+                titulo: ex.titulo,
+                laboratorioExterno: ex.laboratorioExterno || '',
+                estado: ex.estado || 'normal',
+                resultadoResumen: ex.resultadoResumen || '',
+                interpretacion: ex.interpretacion || '',
+                archivoUrl: ex.archivoUrl || '',
+                archivoTipo: ex.archivoTipo || 'ninguno',
+                archivoNombre: ex.archivoNombre || '',
+                veterinarioNombre: ex.veterinarioNombre || ''
+            }));
 
         res.setHeader('Cache-Control', 'no-store');
         res.status(200).json({
@@ -324,6 +339,7 @@ router.get('/public/carnet/:token', qrScanLimiter, async (req, res) => {
                     veterinario: v.veterinario
                 })),
                 recetas,
+                laboratorio,
                 proximasCitas,
                 spaActivo: spaActivo || null,
                 clinica: tenant ? {
@@ -491,7 +507,7 @@ router.put('/:id', requireAuth, resolveTenantScope, async (req, res) => {
     }
 });
 
-// Obtener enlace QR + enlace mágico privado del dueño (genera token si la mascota era previa)
+// Obtener enlace QR + enlace mágico privado del dueño
 router.get('/:id/qr-image', requireAuth, resolveTenantScope, async (req, res) => {
     try {
         if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
@@ -527,7 +543,7 @@ router.get('/:id/qr-image', requireAuth, resolveTenantScope, async (req, res) =>
     }
 });
 
-// Regenerar / Revocar enlace privado del dueño (anti-robo o celular extraviado)
+// Regenerar / Revocar enlace privado del dueño
 router.post('/:id/rotate-owner-link', requireAuth, requireRole('superadmin', 'admin_tienda', 'veterinario', 'recepcion_caja'), resolveTenantScope, async (req, res) => {
     try {
         if (!mongoose.Types.ObjectId.isValid(req.params.id)) {

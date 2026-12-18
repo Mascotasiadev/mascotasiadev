@@ -36,7 +36,6 @@
 </head>
 <body class="min-h-screen bg-slate-100 text-slate-800 pb-10">
 
-    <!-- Toast -->
     <div id="toast-box" class="fixed top-4 right-4 left-4 sm:left-auto z-50 max-w-sm ml-auto space-y-2"></div>
 
     <!-- Estado de carga -->
@@ -82,7 +81,7 @@
             </div>
         </header>
 
-        <!-- Banner discreto para guardar como App en el celular -->
+        <!-- Banner PWA -->
         <div id="banner-pwa-carnet" class="hidden bg-white border border-slate-200/90 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
             <div class="flex items-center gap-2.5 min-w-0">
                 <div class="w-9 h-9 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0">
@@ -99,7 +98,7 @@
             </div>
         </div>
 
-        <!-- Monitor Pet Spa en vivo (solo visible si la mascota está hoy en peluquería) -->
+        <!-- Monitor Pet Spa en vivo -->
         <section id="banner-spa-vivo" class="hidden bg-white rounded-3xl border-2 border-purple-300 p-5 shadow-md space-y-3">
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
@@ -137,19 +136,22 @@
             <div id="pet-alertas-medicas" class="hidden mt-4 bg-black/20 rounded-2xl p-3 text-xs space-y-1"></div>
         </section>
 
-        <!-- Pestañas -->
-        <nav class="bg-white rounded-2xl border border-slate-200/80 p-1.5 grid grid-cols-4 gap-1 text-[11px] font-bold shadow-xs">
+        <!-- Pestañas (5 secciones) -->
+        <nav class="bg-white rounded-2xl border border-slate-200/80 p-1.5 grid grid-cols-5 gap-1 text-[10px] sm:text-[11px] font-bold shadow-xs">
             <button data-tab="vacunas" onclick="cambiarTab('vacunas', this)" class="carnet-tab btn-brand py-2 rounded-xl cursor-pointer transition">
-                <i class="fa-solid fa-syringe block sm:inline sm:mr-1 mb-0.5 sm:mb-0"></i>Vacunas
+                <i class="fa-solid fa-syringe block mb-0.5"></i>Vacunas
             </button>
             <button data-tab="citas" onclick="cambiarTab('citas', this)" class="carnet-tab text-slate-600 hover:bg-slate-100 py-2 rounded-xl cursor-pointer transition">
-                <i class="fa-regular fa-calendar block sm:inline sm:mr-1 mb-0.5 sm:mb-0"></i>Citas
+                <i class="fa-regular fa-calendar block mb-0.5"></i>Citas
             </button>
             <button data-tab="recetas" onclick="cambiarTab('recetas', this)" class="carnet-tab text-slate-600 hover:bg-slate-100 py-2 rounded-xl cursor-pointer transition">
-                <i class="fa-solid fa-file-medical block sm:inline sm:mr-1 mb-0.5 sm:mb-0"></i>Recetas
+                <i class="fa-solid fa-file-medical block mb-0.5"></i>Recetas
+            </button>
+            <button data-tab="examenes" onclick="cambiarTab('examenes', this)" class="carnet-tab text-slate-600 hover:bg-slate-100 py-2 rounded-xl cursor-pointer transition">
+                <i class="fa-solid fa-flask-vial block mb-0.5"></i>Exámenes
             </button>
             <button data-tab="emergencia" onclick="cambiarTab('emergencia', this)" class="carnet-tab text-slate-600 hover:bg-slate-100 py-2 rounded-xl cursor-pointer transition">
-                <i class="fa-solid fa-bullhorn block sm:inline sm:mr-1 mb-0.5 sm:mb-0"></i>Placa QR
+                <i class="fa-solid fa-bullhorn block mb-0.5"></i>Placa QR
             </button>
         </nav>
 
@@ -162,7 +164,10 @@
         <!-- TAB 3: RECETAS -->
         <section id="tab-recetas" class="hidden space-y-3"></section>
 
-        <!-- TAB 4: PLACA QR Y MODO PERDIDO -->
+        <!-- TAB 4: EXÁMENES Y RADIOGRAFÍAS -->
+        <section id="tab-examenes" class="hidden space-y-3"></section>
+
+        <!-- TAB 5: PLACA QR Y MODO PERDIDO -->
         <section id="tab-emergencia" class="hidden space-y-4">
             <div class="bg-white border border-red-200 rounded-3xl p-5 shadow-xs space-y-4 text-xs">
                 <div class="flex items-start justify-between gap-3">
@@ -217,6 +222,19 @@
         </footer>
     </div>
 
+    <!-- MODAL: VISOR AMPLIADO DE IMÁGENES / RX -->
+    <div id="modal-carnet-img" onclick="if(event.target===this) cerrarVisorCarnet()" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-50 p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 text-white">
+                <p id="carnet-visor-titulo" class="text-xs font-bold truncate">Estudio</p>
+                <button type="button" onclick="cerrarVisorCarnet()" class="text-slate-400 hover:text-white p-1 cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="flex-1 overflow-auto bg-black flex items-center justify-center p-3">
+                <img id="carnet-visor-img" src="" alt="Imagen estudio" class="max-h-[75vh] max-w-full object-contain rounded-lg">
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL: GUÍA INSTALACIÓN IPHONE / SAFARI -->
     <div id="modal-ios-carnet" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center z-50 p-4">
         <div class="bg-white text-slate-800 rounded-3xl w-full max-w-sm p-6 shadow-2xl space-y-4 text-xs">
@@ -248,6 +266,11 @@
             return String(str)
                 .replace(/&/g, '&amp;').replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function esUrlSeguraCarnet(url = '') {
+            const u = String(url || '').trim();
+            return u.startsWith('https://') || u.startsWith('data:image/webp;base64,') || u.startsWith('data:image/jpeg;base64,') || u.startsWith('data:image/png;base64,');
         }
 
         function toast(msg, tipo = 'ok') {
@@ -284,7 +307,7 @@
         }
 
         function cambiarTab(tab, btn) {
-            ['vacunas', 'citas', 'recetas', 'emergencia'].forEach(t => {
+            ['vacunas', 'citas', 'recetas', 'examenes', 'emergencia'].forEach(t => {
                 document.getElementById(`tab-${t}`)?.classList.toggle('hidden', t !== tab);
             });
             document.querySelectorAll('.carnet-tab').forEach(b => {
@@ -368,6 +391,7 @@
             pintarVacunas(p.vacunas || []);
             pintarCitas(p.proximasCitas || [], c.slug);
             pintarRecetas(p.recetas || []);
+            pintarExamenes(p.laboratorio || []);
             pintarEmergencia(p);
 
             document.getElementById('state-loading').classList.add('hidden');
@@ -515,6 +539,88 @@
                     </article>
                 `;
             }).join('');
+        }
+
+        function pintarExamenes(examenes) {
+            const cont = document.getElementById('tab-examenes');
+            if (!examenes.length) {
+                cont.innerHTML = `
+                    <div class="bg-white border border-slate-200/80 rounded-2xl p-8 text-center text-xs text-slate-400">
+                        <i class="fa-solid fa-flask-vial text-2xl mb-2 opacity-50"></i>
+                        <p class="font-bold text-slate-600">Sin exámenes publicados aún</p>
+                        <p class="mt-1">Cuando tu veterinaria comparta resultados de laboratorio, ecografías o radiografías aparecerán aquí.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const catLabels = {
+                hemograma: '🩸 Hemograma', quimica: '🧪 Química', uroanalisis: '💧 Uroanálisis',
+                coprologico: '🔬 Coprológico', radiografia: '🦴 Radiografía', ecografia: '📡 Ecografía',
+                citologia: '🧬 Citología', otro: '📄 Estudio'
+            };
+            const estBadge = {
+                normal: '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">🟢 Normal</span>',
+                alterado: '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">🟠 Alterado</span>',
+                critico: '<span class="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold">🔴 Prioritario</span>',
+                pendiente: '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold">⏳ Pendiente</span>'
+            };
+
+            cont.innerHTML = examenes.map((ex, idx) => {
+                const fecha = ex.fecha ? new Date(ex.fecha).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+                let adjunto = '';
+                if (ex.archivoUrl && esUrlSeguraCarnet(ex.archivoUrl)) {
+                    if (ex.archivoTipo === 'imagen') {
+                        adjunto = `
+                            <div class="pt-1 flex items-center gap-3">
+                                <button type="button" onclick="abrirVisorCarnet(${idx})" class="w-24 h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-900 shrink-0 cursor-pointer">
+                                    <img src="${escapeHtml(ex.archivoUrl)}" alt="${escapeHtml(ex.titulo)}" class="w-full h-full object-cover">
+                                </button>
+                                <button type="button" onclick="abrirVisorCarnet(${idx})" class="text-xs font-bold text-brand hover:underline cursor-pointer">
+                                    Ver imagen completa ↗
+                                </button>
+                            </div>
+                        `;
+                    } else if (ex.archivoTipo === 'pdf' && ex.archivoUrl.startsWith('https://')) {
+                        adjunto = `
+                            <a href="${escapeHtml(ex.archivoUrl)}" target="_blank" rel="noopener noreferrer"
+                                class="inline-flex items-center gap-1.5 bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-xl font-bold text-xs">
+                                <i class="fa-solid fa-file-pdf"></i> Descargar PDF de Resultados ↗
+                            </a>
+                        `;
+                    }
+                }
+
+                return `
+                    <article class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs space-y-2.5 text-xs">
+                        <div class="border-b border-slate-100 pb-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-bold text-[10px]">${catLabels[ex.categoria] || '📄 Estudio'}</span>
+                                ${estBadge[ex.estado] || ''}
+                            </div>
+                            <h3 class="font-extrabold text-sm text-slate-900 mt-1">${escapeHtml(ex.titulo)}</h3>
+                            <p class="text-[11px] text-slate-500">${escapeHtml(fecha)}${ex.laboratorioExterno ? ' · ' + escapeHtml(ex.laboratorioExterno) : ''}${ex.veterinarioNombre ? ' · Vet: ' + escapeHtml(ex.veterinarioNombre) : ''}</p>
+                        </div>
+                        ${ex.resultadoResumen ? `<div class="bg-slate-50 rounded-xl p-3 text-slate-700 whitespace-pre-wrap leading-relaxed">${escapeHtml(ex.resultadoResumen)}</div>` : ''}
+                        ${ex.interpretacion ? `<p class="text-slate-700 leading-relaxed"><strong class="text-brand">Conclusión médica:</strong> ${escapeHtml(ex.interpretacion)}</p>` : ''}
+                        ${adjunto}
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function abrirVisorCarnet(idx) {
+            const ex = dataCarnet?.laboratorio?.[idx];
+            if (!ex || !ex.archivoUrl || !esUrlSeguraCarnet(ex.archivoUrl)) return;
+            document.getElementById('carnet-visor-titulo').textContent = ex.titulo || 'Imagen Diagnóstica';
+            document.getElementById('carnet-visor-img').src = ex.archivoUrl;
+            document.getElementById('modal-carnet-img')?.classList.remove('hidden');
+        }
+
+        function cerrarVisorCarnet() {
+            document.getElementById('modal-carnet-img')?.classList.add('hidden');
+            const img = document.getElementById('carnet-visor-img');
+            if (img) img.src = '';
         }
 
         function imprimirRecetaDueno(idx) {

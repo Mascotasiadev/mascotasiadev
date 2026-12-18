@@ -28,6 +28,31 @@ const ClinicalRecordSchema = new mongoose.Schema({
     }
 }, { _id: true });
 
+const LabExamSchema = new mongoose.Schema({
+    fecha: { type: Date, default: Date.now },
+    categoria: {
+        type: String,
+        enum: ['hemograma', 'quimica', 'uroanalisis', 'coprologico', 'radiografia', 'ecografia', 'citologia', 'otro'],
+        default: 'hemograma'
+    },
+    titulo: { type: String, required: true, trim: true, maxlength: 140 },
+    laboratorioExterno: { type: String, trim: true, maxlength: 100, default: '' },
+    estado: {
+        type: String,
+        enum: ['pendiente', 'normal', 'alterado', 'critico'],
+        default: 'normal'
+    },
+    resultadoResumen: { type: String, trim: true, maxlength: 1500, default: '' },
+    interpretacion: { type: String, trim: true, maxlength: 800, default: '' },
+    archivoUrl: { type: String, default: '' },
+    archivoPublicId: { type: String, default: '' },
+    archivoResourceType: { type: String, enum: ['image', 'raw', ''], default: '' },
+    archivoTipo: { type: String, enum: ['ninguno', 'imagen', 'pdf'], default: 'ninguno' },
+    archivoNombre: { type: String, trim: true, maxlength: 120, default: '' },
+    visibleEnCarnet: { type: Boolean, default: true },
+    veterinarioNombre: { type: String, trim: true, maxlength: 80, default: '' }
+}, { _id: true });
+
 const PetSchema = new mongoose.Schema({
     tenantId: { type: String, required: true, index: true },
     qrCode: { type: String, required: true, unique: true, uppercase: true, trim: true },
@@ -84,6 +109,7 @@ const PetSchema = new mongoose.Schema({
 
     vacunas: { type: [VaccineSchema], default: [] },
     consultas: { type: [ClinicalRecordSchema], default: [] },
+    laboratorio: { type: [LabExamSchema], default: [] },
     activo: { type: Boolean, default: true }
 }, { timestamps: true });
 

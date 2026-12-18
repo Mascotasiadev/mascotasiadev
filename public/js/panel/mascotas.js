@@ -1,5 +1,5 @@
 /**
- * Módulo Camaleón de Mascotas, Dueños, Placas QR, Carnet Privado, Vacunas, Recetas IA y Firma Táctil
+ * Módulo Camaleón de Mascotas, Dueños, Placas QR, Carnet Privado, Vacunas, Recetas IA, Firma Táctil y Laboratorio & Rx
  */
 let petFotoBase64 = '';
 let fichaPetActual = null;
@@ -8,6 +8,13 @@ let firmaDibujando = false;
 let firmaTieneTrazos = false;
 let confirmarRotacionTimer = null;
 let confirmarRotacionActivo = false;
+
+// Estado Laboratorio & Imágenes Diagnósticas
+let labCloudinaryEnabled = false;
+let labStatusConsultado = false;
+let labArchivoDataUri = '';
+let labArchivoNombre = '';
+let labArchivoEsPdf = false;
 
 function tieneModuloVetActivo() {
     return window.PanelState.currentTenant?.modulos?.vet !== false;
@@ -74,16 +81,21 @@ function renderizarMascotas() {
 
         const vacunasCount = (p.vacunas || []).length;
         const consultasCount = (p.consultas || []).length;
+        const labsCount = (p.laboratorio || []).length;
         const telLimpio = String(p.dueno?.telefono || '').replace(/\D/g, '');
 
         const badgesClinicos = esVet
             ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">💉 ${vacunasCount}</span>
-               <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold">🩺 ${consultasCount}</span>`
+               <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold">🩺 ${consultasCount}</span>
+               <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">🧪 ${labsCount}</span>`
             : `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">🪪 Carnet QR</span>`;
 
         const btnClinica = esVet
             ? `<button onclick="abrirFichaMascota('${p._id}', 'consultas')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer" title="Consultas y Recetas IA">
                    <i class="fa-solid fa-stethoscope"></i>
+               </button>
+               <button onclick="abrirFichaMascota('${p._id}', 'laboratorio')" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold cursor-pointer" title="Laboratorio e Imágenes">
+                   <i class="fa-solid fa-flask-vial"></i>
                </button>`
             : '';
 
@@ -221,7 +233,7 @@ function editarMascotaActual() {
 }
 
 // ==========================================================
-// FICHA 360° CAMALEÓN (QR + CARNET PRIVADO + CLÍNICA SI VET ACTIVO)
+// FICHA 360° CAMALEÓN (QR + CARNET + VACUNAS + CONSULTAS + LAB & RX)
 // ==========================================================
 function actualizarPetEnMemoria(petActualizado) {
     const lista = window.PanelState.pets || [];
@@ -234,6 +246,29 @@ function actualizarPetEnMemoria(petActualizado) {
     renderizarMascotas();
 }
 
+async function verificarEstadoCloudinaryLab() {
+    const badge = document.getElementById('lab-storage-badge');
+    if (!badge) return;
+    if (!labStatusConsultado) {
+        try {
+            const res = await fetch('/api/labs/status', { credentials: 'include' });
+            const json = await res.json();
+            if (res.ok && json.success) {
+                labCloudinaryEnabled = Boolean(json.cloudinaryEnabled);
+                labStatusConsultado = true;
+            }
+        } catch (_) {}
+    }
+
+    if (labCloudinaryEnabled) {
+        badge.textContent = '☁️ Cloudinary HD + PDF Activo';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800';
+    } else {
+        badge.textContent = '💾 Modo WebP Local (imágenes optimizadas)';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800';
+    }
+}
+
 async function abrirFichaMascota(petId, tabInicial = 'qr') {
     const pet = (window.PanelState.pets || []).find(x => x._id === petId);
     if (!pet) return;
@@ -244,24 +279,32 @@ async function abrirFichaMascota(petId, tabInicial = 'qr') {
     const rol = window.PanelState.currentUser?.rol || '';
     const puedeClinica = esVet && ['superadmin', 'admin_tienda', 'veterinario'].includes(rol);
 
-    // Ocultar pestañas clínicas si Veterinaria está apagada
     document.querySelector('.ficha-tab[data-tab="vacunas"]')?.classList.toggle('hidden', !esVet);
     document.querySelector('.ficha-tab[data-tab="consultas"]')?.classList.toggle('hidden', !esVet);
+    document.querySelector('.ficha-tab[data-tab="laboratorio"]')?.classList.toggle('hidden', !esVet);
+
     document.getElementById('wrap-form-vacuna')?.classList.toggle('hidden', !puedeClinica);
     document.getElementById('wrap-form-consulta')?.classList.toggle('hidden', !puedeClinica);
+    document.getElementById('wrap-form-lab')?.classList.toggle('hidden', !puedeClinica);
 
     const tabDestino = esVet ? tabInicial : 'qr';
+    const hoyISO = new Date().toISOString().slice(0, 10);
 
     pintarEncabezadoFicha(pet);
     pintarModoPerdidoYGps(pet);
     if (esVet) {
         pintarVacunas(pet);
         pintarConsultas(pet);
+        pintarLaboratorio(pet);
+        quitarArchivoLab();
+        verificarEstadoCloudinaryLab();
     }
 
     document.getElementById('con-firmante').value = pet.dueno?.nombre || '';
     document.getElementById('con-peso').value = pet.pesoKg ?? '';
-    document.getElementById('vac-fecha').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('vac-fecha').value = hoyISO;
+    const labFecha = document.getElementById('lab-fecha');
+    if (labFecha) labFecha.value = hoyISO;
 
     document.getElementById('modal-ficha-mascota').classList.remove('hidden');
 
@@ -277,7 +320,7 @@ function cerrarFichaMascota() {
 
 function cambiarTabFicha(tab, btn) {
     if (!tieneModuloVetActivo() && tab !== 'qr') tab = 'qr';
-    ['qr', 'vacunas', 'consultas'].forEach(t => {
+    ['qr', 'vacunas', 'consultas', 'laboratorio'].forEach(t => {
         document.getElementById(`tab-ficha-${t}`)?.classList.toggle('hidden', t !== tab);
     });
     document.querySelectorAll('.ficha-tab').forEach(b => {
@@ -721,6 +764,289 @@ function imprimirReceta(idx) {
 }
 
 // ==========================================================
+// LABORATORIO E IMÁGENES DIAGNÓSTICAS (HÍBRIDO WEBP / CLOUDINARY)
+// ==========================================================
+function iconoCategoriaLab(cat) {
+    const mapa = {
+        hemograma: '🩸 Hemograma',
+        quimica: '🧪 Química',
+        uroanalisis: '💧 Uroanálisis',
+        coprologico: '🔬 Coprológico',
+        radiografia: '🦴 Radiografía',
+        ecografia: '📡 Ecografía',
+        citologia: '🧬 Citología',
+        otro: '📄 Estudio'
+    };
+    return mapa[cat] || '📄 Estudio';
+}
+
+function badgeEstadoLab(estado) {
+    const mapa = {
+        normal: 'bg-emerald-100 text-emerald-800',
+        alterado: 'bg-amber-100 text-amber-800',
+        critico: 'bg-red-600 text-white',
+        pendiente: 'bg-slate-200 text-slate-700'
+    };
+    const etiquetas = {
+        normal: '🟢 Normal',
+        alterado: '🟠 Alterado',
+        critico: '🔴 Crítico',
+        pendiente: '⏳ Pendiente'
+    };
+    return `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${mapa[estado] || mapa.normal}">${etiquetas[estado] || estado}</span>`;
+}
+
+function quitarArchivoLab() {
+    labArchivoDataUri = '';
+    labArchivoNombre = '';
+    labArchivoEsPdf = false;
+    const inp = document.getElementById('lab-archivo-input');
+    if (inp) inp.value = '';
+    const prev = document.getElementById('lab-archivo-preview');
+    if (prev) prev.innerHTML = '<i class="fa-solid fa-file-medical"></i>';
+    const info = document.getElementById('lab-archivo-info');
+    if (info) info.textContent = 'Opcional: radiografía, ecografía o foto de resultados.';
+    document.getElementById('btn-lab-quitar-archivo')?.classList.add('hidden');
+}
+
+function procesarArchivoLab(input) {
+    const file = input.files?.[0];
+    if (!file) return;
+
+    const esPdf = file.type === 'application/pdf';
+    const esImg = ['image/png', 'image/jpeg', 'image/webp'].includes(file.type);
+    if (!esPdf && !esImg) {
+        toast('Solo se permiten imágenes JPG, PNG, WebP o documentos PDF', 'error');
+        input.value = '';
+        return;
+    }
+
+    if (esPdf) {
+        if (!labCloudinaryEnabled) {
+            toast('Para subir PDFs activa Cloudinary primero. Hoy puedes adjuntar una foto/captura del resultado.', 'error');
+            input.value = '';
+            return;
+        }
+        if (file.size > 4.2 * 1024 * 1024) {
+            toast('El PDF supera el límite de 4 MB', 'error');
+            input.value = '';
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            labArchivoDataUri = ev.target.result;
+            labArchivoNombre = file.name.slice(0, 100);
+            labArchivoEsPdf = true;
+            const kb = Math.round(file.size / 1024);
+            document.getElementById('lab-archivo-preview').innerHTML = '<i class="fa-solid fa-file-pdf text-red-600 text-2xl"></i>';
+            document.getElementById('lab-archivo-info').textContent = `✅ PDF listo (${labArchivoNombre} · ${kb} KB)`;
+            document.getElementById('btn-lab-quitar-archivo')?.classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+        return;
+    }
+
+    // Compresión inteligente: HD si hay Cloudinary, WebP ligero (<100 KB) en modo local
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+            const maxDimInicial = labCloudinaryEnabled ? 1600 : 960;
+            const topeChars = labCloudinaryEnabled ? 4200000 : 128000;
+
+            let maxDim = maxDimInicial;
+            let dataUrl = '';
+
+            for (let intento = 0; intento < 3; intento++) {
+                let w = img.width;
+                let h = img.height;
+                if (w > maxDim || h > maxDim) {
+                    const ratio = Math.min(maxDim / w, maxDim / h);
+                    w = Math.round(w * ratio);
+                    h = Math.round(h * ratio);
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+
+                const calidades = labCloudinaryEnabled ? [0.86, 0.72] : [0.74, 0.56, 0.42];
+                for (const q of calidades) {
+                    dataUrl = canvas.toDataURL('image/webp', q);
+                    if (dataUrl.length <= topeChars) break;
+                }
+                if (dataUrl.length <= topeChars) break;
+                maxDim = Math.round(maxDim * 0.7);
+            }
+
+            if (dataUrl.length > topeChars) {
+                toast('Imagen muy pesada para modo local. Prueba recortarla un poco.', 'error');
+                quitarArchivoLab();
+                return;
+            }
+
+            labArchivoDataUri = dataUrl;
+            labArchivoNombre = file.name.slice(0, 100);
+            labArchivoEsPdf = false;
+            const kb = Math.round((dataUrl.length * 3) / 4 / 1024);
+            document.getElementById('lab-archivo-preview').innerHTML = `<img src="${escapeHtml(dataUrl)}" class="w-full h-full object-cover" alt="Preview">`;
+            document.getElementById('lab-archivo-info').textContent = `✅ Imagen lista (~${kb} KB · ${labCloudinaryEnabled ? 'HD Cloudinary' : 'WebP Local'})`;
+            document.getElementById('btn-lab-quitar-archivo')?.classList.remove('hidden');
+        };
+        img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function pintarLaboratorio(p) {
+    const cont = document.getElementById('lista-laboratorio');
+    if (!cont) return;
+    const lista = p.laboratorio || [];
+    const rol = window.PanelState.currentUser?.rol || '';
+    const puedeEditar = ['superadmin', 'admin_tienda', 'veterinario'].includes(rol);
+    const tel = String(p.dueno?.telefono || '').replace(/\D/g, '');
+
+    if (!lista.length) {
+        cont.innerHTML = '<div class="bg-white border border-slate-200 rounded-2xl p-8 text-center text-slate-400">Sin exámenes de laboratorio ni imágenes registradas todavía.</div>';
+        return;
+    }
+
+    cont.innerHTML = lista.map((ex, idx) => {
+        const fecha = ex.fecha ? new Date(ex.fecha).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+        const visible = ex.visibleEnCarnet !== false;
+
+        let adjuntoHtml = '';
+        if (ex.archivoUrl && ex.archivoTipo === 'imagen') {
+            adjuntoHtml = `
+                <div class="pt-1 flex items-center gap-3">
+                    <button type="button" onclick="abrirVisorLabDesdeFicha(${idx})" class="group relative w-24 h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-900 shrink-0 cursor-pointer">
+                        <img src="${escapeHtml(ex.archivoUrl)}" alt="${escapeHtml(ex.titulo)}" class="w-full h-full object-cover group-hover:opacity-80 transition">
+                        <span class="absolute bottom-1 right-1 bg-black/70 text-white text-[9px] px-1.5 py-0.5 rounded font-bold"><i class="fa-solid fa-magnifying-glass-plus"></i></span>
+                    </button>
+                    <button type="button" onclick="abrirVisorLabDesdeFicha(${idx})" class="text-[11px] font-bold text-brand hover:underline cursor-pointer">
+                        Ampliar placa / imagen diagnóstica ↗
+                    </button>
+                </div>
+            `;
+        } else if (ex.archivoUrl && ex.archivoTipo === 'pdf') {
+            adjuntoHtml = `
+                <div class="pt-1">
+                    <a href="${escapeHtml(ex.archivoUrl)}" target="_blank" rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1.5 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 px-3 py-1.5 rounded-xl font-bold text-[11px]">
+                        <i class="fa-solid fa-file-pdf"></i> Abrir Documento PDF (${escapeHtml(ex.archivoNombre || 'resultado.pdf')}) ↗
+                    </a>
+                </div>
+            `;
+        }
+
+        return `
+            <article class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-xs">
+                <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-2">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-bold text-[10px]">${iconoCategoriaLab(ex.categoria)}</span>
+                            ${badgeEstadoLab(ex.estado)}
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${visible ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-500'}">
+                                ${visible ? '👁️ En Carnet' : '🙈 Solo Clínica'}
+                            </span>
+                        </div>
+                        <h4 class="font-extrabold text-sm text-slate-900 mt-1">${escapeHtml(ex.titulo)}</h4>
+                        <p class="text-[11px] text-slate-500">${escapeHtml(fecha)}${ex.laboratorioExterno ? ' · ' + escapeHtml(ex.laboratorioExterno) : ''}${ex.veterinarioNombre ? ' · Vet: ' + escapeHtml(ex.veterinarioNombre) : ''}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        ${tel ? `<button type="button" onclick="enviarLabWhatsApp(${idx})" title="Enviar resumen por WhatsApp" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-700 px-2.5 py-1.5 rounded-lg font-bold cursor-pointer"><i class="fa-brands fa-whatsapp"></i></button>` : ''}
+                        ${puedeEditar ? `
+                            <button type="button" onclick="toggleVisibilidadLab('${ex._id}', ${!visible})" title="${visible ? 'Ocultar del Carnet' : 'Mostrar en Carnet'}"
+                                class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg font-bold cursor-pointer text-[11px]">
+                                <i class="fa-solid ${visible ? 'fa-eye-slash' : 'fa-eye'}"></i>
+                            </button>
+                            <button type="button" onclick="eliminarExamenLab('${ex._id}')" title="Eliminar examen"
+                                class="bg-red-50 hover:bg-red-100 text-red-600 px-2.5 py-1.5 rounded-lg font-bold cursor-pointer text-[11px]">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+
+                ${ex.resultadoResumen ? `<div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3 text-slate-700 whitespace-pre-wrap leading-relaxed"><strong class="text-slate-900">Resultados:</strong>\n${escapeHtml(ex.resultadoResumen)}</div>` : ''}
+                ${ex.interpretacion ? `<p class="text-slate-700 leading-relaxed"><strong class="text-indigo-800">Interpretación:</strong> ${escapeHtml(ex.interpretacion)}</p>` : ''}
+                ${adjuntoHtml}
+            </article>
+        `;
+    }).join('');
+}
+
+function abrirVisorLabDesdeFicha(idx) {
+    const ex = fichaPetActual?.laboratorio?.[idx];
+    if (!ex || !ex.archivoUrl) return;
+    document.getElementById('visor-lab-titulo').textContent = `${fichaPetActual.nombre} · ${ex.titulo}`;
+    document.getElementById('visor-lab-img').src = ex.archivoUrl;
+    const dl = document.getElementById('visor-lab-descargar');
+    if (dl) {
+        dl.href = ex.archivoUrl;
+        dl.download = `${fichaPetActual.nombre}-${ex.titulo}.webp`.replace(/[^a-zA-Z0-9._-]/g, '_');
+    }
+    document.getElementById('modal-visor-imagen')?.classList.remove('hidden');
+}
+
+function cerrarVisorImagenLab() {
+    document.getElementById('modal-visor-imagen')?.classList.add('hidden');
+    const img = document.getElementById('visor-lab-img');
+    if (img) img.src = '';
+}
+
+function enviarLabWhatsApp(idx) {
+    const p = fichaPetActual;
+    const ex = p?.laboratorio?.[idx];
+    if (!p || !ex) return;
+    const tel = String(p.dueno?.telefono || '').replace(/\D/g, '');
+    if (!tel) return;
+
+    const clinica = window.PanelState.currentTenant?.nombreNegocio || 'tu veterinaria';
+    const linkCarnet = (ex.visibleEnCarnet !== false && qrActualCache.urlCarnetPrivado)
+        ? `\n\n🔒 Puedes ver este estudio y la imagen completa en el Carnet Digital:\n${qrActualCache.urlCarnetPrivado}`
+        : '';
+
+    const msg = `🧪 *Resultado de ${p.nombre}* — *${clinica}*\n*Estudio:* ${ex.titulo}\n${ex.resultadoResumen ? `\n📋 *Resultados:*\n${ex.resultadoResumen}` : ''}${ex.interpretacion ? `\n\n🩺 *Conclusión:* ${ex.interpretacion}` : ''}${linkCarnet}`;
+    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+}
+
+async function toggleVisibilidadLab(examId, nuevoVisible) {
+    if (!fichaPetActual) return;
+    const res = await fetch(apiUrl(`/api/labs/${fichaPetActual._id}/${examId}`), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ visibleEnCarnet: nuevoVisible })
+    });
+    const json = await res.json();
+    if (res.ok && json.success) {
+        actualizarPetEnMemoria(json.data);
+        pintarLaboratorio(json.data);
+        toast(json.message);
+    } else {
+        toast(json.message || 'No se pudo actualizar visibilidad', 'error');
+    }
+}
+
+async function eliminarExamenLab(examId) {
+    if (!fichaPetActual) return;
+    if (!confirm('¿Eliminar este examen de laboratorio de la ficha del paciente?')) return;
+    const res = await fetch(apiUrl(`/api/labs/${fichaPetActual._id}/${examId}`), {
+        method: 'DELETE',
+        credentials: 'include'
+    });
+    const json = await res.json();
+    if (res.ok && json.success) {
+        actualizarPetEnMemoria(json.data);
+        pintarLaboratorio(json.data);
+        toast('Examen eliminado');
+    } else {
+        toast(json.message || 'No se pudo eliminar', 'error');
+    }
+}
+
+// ==========================================================
 // LISTENERS DE FORMULARIOS
 // ==========================================================
 document.addEventListener('DOMContentLoaded', () => {
@@ -841,6 +1167,54 @@ document.addEventListener('DOMContentLoaded', () => {
             toast('🩺 Consulta guardada en el historial clínico');
         } else {
             toast(json.message || 'Error guardando consulta', 'error');
+        }
+    });
+
+    document.getElementById('form-laboratorio')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!fichaPetActual) return;
+
+        const btn = document.getElementById('btn-lab-guardar');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Guardando...';
+
+        const payload = {
+            categoria: document.getElementById('lab-categoria').value,
+            titulo: document.getElementById('lab-titulo').value.trim(),
+            fecha: document.getElementById('lab-fecha').value || null,
+            estado: document.getElementById('lab-estado').value,
+            laboratorioExterno: document.getElementById('lab-externo').value.trim(),
+            resultadoResumen: document.getElementById('lab-resultado').value.trim(),
+            interpretacion: document.getElementById('lab-interpretacion').value.trim(),
+            visibleEnCarnet: document.getElementById('lab-visible-carnet').checked,
+            archivoDataUri: labArchivoDataUri,
+            archivoNombre: labArchivoNombre
+        };
+
+        try {
+            const res = await fetch(apiUrl(`/api/labs/${fichaPetActual._id}`), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify(payload)
+            });
+            const json = await res.json();
+            if (res.ok && json.success) {
+                e.target.reset();
+                document.getElementById('lab-fecha').value = new Date().toISOString().slice(0, 10);
+                document.getElementById('lab-visible-carnet').checked = true;
+                quitarArchivoLab();
+                actualizarPetEnMemoria(json.data);
+                pintarLaboratorio(json.data);
+                toast('🧪 Examen guardado en la ficha del paciente');
+            } else {
+                toast(json.message || 'No se pudo guardar el examen', 'error');
+            }
+        } catch (_) {
+            toast('Error de conexión subiendo examen', 'error');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Guardar Examen en Ficha';
         }
     });
 });
