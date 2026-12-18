@@ -30,6 +30,7 @@ const petRoutes = require('./src/routes/petRoutes');
 const spaRoutes = require('./src/routes/spaRoutes');
 const posRoutes = require('./src/routes/posRoutes');
 const agendaRoutes = require('./src/routes/agendaRoutes');
+const hospitalRoutes = require('./src/routes/hospitalRoutes');
 
 const Tenant = require('./src/models/Tenant');
 const User = require('./src/models/User');
@@ -180,6 +181,7 @@ app.use('/api/pets', petRoutes);
 app.use('/api/spa', spaRoutes);
 app.use('/api/pos', posRoutes);
 app.use('/api/agenda', agendaRoutes);
+app.use('/api/hospital', hospitalRoutes);
 
 app.get('/api/health', (req, res) => {
     res.status(200).json({ status: 'ok', service: 'MascotasIADev', timestamp: new Date().toISOString() });
@@ -266,7 +268,7 @@ mongoose.connect(process.env.MONGO_URI)
         await inicializarDatosBase();
 
         app.listen(PORT, () => {
-            console.log(`🚀 MascotasIADev blindado (v5.0) corriendo en http://localhost:${PORT}`);
+            console.log(`🚀 MascotasIADev blindado (v5.1) corriendo en http://localhost:${PORT}`);
         });
     })
     .catch(err => {

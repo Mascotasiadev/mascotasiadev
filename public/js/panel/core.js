@@ -142,6 +142,7 @@ function mostrarVista(idVista, btn) {
     actualizarBarraConfig(idVista);
 
     if (idVista === 'vista-agenda' && typeof cargarAgenda === 'function') cargarAgenda();
+    if (idVista === 'vista-hospital' && typeof cargarHospital === 'function') cargarHospital();
     if (idVista === 'vista-seguridad' && typeof cargarAuditoria === 'function') cargarAuditoria();
     if (idVista === 'vista-mascotas' && typeof cargarMascotas === 'function') cargarMascotas();
     if (idVista === 'vista-spa' && typeof cargarSpa === 'function') cargarSpa();
@@ -224,6 +225,9 @@ function aplicarPanelCamaleon() {
     }
 
     if (window.PanelState.vistaActual === 'vista-spa' && !mod.spa) {
+        mostrarVista('vista-resumen');
+    }
+    if (window.PanelState.vistaActual === 'vista-hospital' && !mod.vet) {
         mostrarVista('vista-resumen');
     }
     if (window.PanelState.vistaActual === 'vista-agenda' && !(mod.vet || mod.spa || mod.guarderia)) {
@@ -513,6 +517,7 @@ async function inicializarApp() {
         await Promise.all([
             cargarResumen(),
             typeof cargarMascotas === 'function' ? cargarMascotas() : Promise.resolve(),
+            typeof cargarHospital === 'function' && dataCfg.data.modulos?.vet ? cargarHospital() : Promise.resolve(),
             typeof cargarSpa === 'function' && dataCfg.data.modulos?.spa ? cargarSpa() : Promise.resolve(),
             typeof cargarCatalogo === 'function' ? cargarCatalogo() : Promise.resolve(),
             cargarLeads(),

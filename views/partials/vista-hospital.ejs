@@ -1,0 +1,471 @@
+<section id="vista-hospital" class="hidden space-y-5 max-w-6xl mx-auto">
+    <!-- Encabezado -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Hospitalización, Cirugías y Kardex</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Control de pacientes internados, dosis por hora, signos vitales y altas conectadas al Carnet Digital.</p>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-auto">
+            <button type="button" onclick="cargarHospital()" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-rotate mr-1"></i> Actualizar
+            </button>
+            <button id="btn-hosp-nuevo-ingreso" type="button" onclick="abrirModalIngresoHospital()" class="btn-brand px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-bed-pulse"></i> Ingresar Paciente
+            </button>
+        </div>
+    </div>
+
+    <!-- KPIs clínicos en vivo -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold text-slate-400 uppercase">Internados Hoy</p>
+                    <p id="hosp-kpi-internados" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><i class="fa-solid fa-hospital-user"></i></div>
+            </div>
+        </div>
+
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold text-slate-400 uppercase">Delicados / Críticos</p>
+                    <p id="hosp-kpi-criticos" class="text-2xl font-extrabold text-rose-600 mt-1">0</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-heart-pulse"></i></div>
+            </div>
+        </div>
+
+        <div id="hosp-card-atrasadas" class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold text-slate-400 uppercase">Dosis Atrasadas</p>
+                    <p id="hosp-kpi-atrasadas" class="text-2xl font-extrabold text-red-600 mt-1">0</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center"><i class="fa-solid fa-bell"></i></div>
+            </div>
+        </div>
+
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold text-slate-400 uppercase">Próximas 60 min</p>
+                    <p id="hosp-kpi-proximas" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-syringe"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pestañas del módulo -->
+    <div class="bg-white border border-slate-200/80 rounded-2xl p-1.5 inline-flex flex-wrap gap-1 text-xs font-bold shadow-xs">
+        <button type="button" onclick="cambiarTabHospital('activos', this)" class="hosp-tab btn-brand px-4 py-2 rounded-xl cursor-pointer">
+            <i class="fa-solid fa-bed mr-1.5"></i>Pacientes Internados
+        </button>
+        <button type="button" onclick="cambiarTabHospital('kardex', this)" class="hosp-tab text-slate-600 hover:bg-slate-100 px-4 py-2 rounded-xl cursor-pointer">
+            <i class="fa-solid fa-clock mr-1.5"></i>Kardex del Turno (Todos)
+        </button>
+        <button type="button" onclick="cambiarTabHospital('historial', this)" class="hosp-tab text-slate-600 hover:bg-slate-100 px-4 py-2 rounded-xl cursor-pointer">
+            <i class="fa-solid fa-clipboard-check mr-1.5"></i>Historial de Altas
+        </button>
+    </div>
+
+    <!-- TAB 1: TABLERO DE INTERNADOS -->
+    <div id="hosp-tab-activos" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div class="col-span-full bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-400">
+            Cargando pacientes internados...
+        </div>
+    </div>
+
+    <!-- TAB 2: KARDEX GLOBAL DEL TURNO -->
+    <div id="hosp-tab-kardex" class="hidden bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs">
+        <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+            <div>
+                <h3 class="font-extrabold text-sm text-slate-900">Hoja Global de Medicamentos Pendientes</h3>
+                <p class="text-[11px] text-slate-500">Todas las dosis programadas de los pacientes actualmente internados, ordenadas por hora.</p>
+            </div>
+        </div>
+        <div id="hosp-kardex-global-list" class="divide-y divide-slate-100 text-xs"></div>
+    </div>
+
+    <!-- TAB 3: HISTORIAL DE ALTAS Y EPICRISIS -->
+    <div id="hosp-tab-historial" class="hidden bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs min-w-[720px]">
+                <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                        <th class="p-3.5">Paciente & Box</th>
+                        <th class="p-3.5">Tipo / Motivo</th>
+                        <th class="p-3.5">Ingreso / Alta</th>
+                        <th class="p-3.5">Resultado</th>
+                        <th class="p-3.5 text-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="hosp-tabla-historial" class="divide-y divide-slate-100"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- MODAL 1: INGRESAR PACIENTE A HOSPITALIZACIÓN / CIRUGÍA -->
+    <div id="modal-hospital-ingreso" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl w-full max-w-xl p-6 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4 text-xs">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900">Ingresar Paciente a Hospital / Cirugía</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Asigna box/jaula, nivel de gravedad y veterinario responsable.</p>
+                </div>
+                <button type="button" onclick="cerrarModalHospital('modal-hospital-ingreso')" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="form-hospital-ingreso" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Paciente registrado *</label>
+                        <select id="hi-pet" required class="w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-white font-semibold outline-none focus:border-blue-500">
+                            <option value="">Selecciona una mascota...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Tipo de estadía</label>
+                        <select id="hi-tipo" onchange="toggleCamposCirugiaIngreso()" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-white font-semibold outline-none">
+                            <option value="hospitalizacion">🏥 Hospitalización General</option>
+                            <option value="cirugia">🔪 Cirugía / Quirófano</option>
+                            <option value="observacion">👁️ Observación / Fluidos</option>
+                            <option value="uci">🚨 UCI / Cuidados Intensivos</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Jaula / Box *</label>
+                        <input id="hi-jaula" type="text" required value="Box 1" placeholder="Ej. Box 2 / Quirófano"
+                            class="w-full border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Estado / Gravedad</label>
+                        <select id="hi-gravedad" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-bold outline-none">
+                            <option value="estable">🟢 Estable</option>
+                            <option value="observacion">🟡 En observación</option>
+                            <option value="delicado">🟠 Delicado</option>
+                            <option value="critico">🔴 Crítico</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Veterinario a cargo</label>
+                        <select id="hi-vet" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white outline-none"></select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Motivo de ingreso *</label>
+                    <input id="hi-motivo" type="text" required maxlength="240" placeholder="Ej. Gastroenteritis con deshidratación / Esterilización programada"
+                        class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-blue-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Diagnóstico presuntivo</label>
+                        <textarea id="hi-diagnostico" rows="2" maxlength="500" placeholder="Opcional..."
+                            class="w-full border border-slate-200 rounded-xl p-2.5 outline-none focus:border-blue-500"></textarea>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Dieta / Indicaciones especiales</label>
+                        <textarea id="hi-dieta" rows="2" maxlength="200" placeholder="Ej. Ayuno absoluto / Dieta blanda cada 6h"
+                            class="w-full border border-slate-200 rounded-xl p-2.5 outline-none focus:border-blue-500"></textarea>
+                    </div>
+                </div>
+
+                <div id="wrap-hi-cirugia" class="hidden bg-indigo-50/60 border border-indigo-200 rounded-2xl p-4 space-y-3">
+                    <p class="font-extrabold text-indigo-900 text-[11px]"><i class="fa-solid fa-kit-medical mr-1"></i> Datos Quirúrgicos Iniciales</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <input id="hi-cir-proc" type="text" placeholder="Procedimiento (Ej. Ovariohisterectomía)"
+                            class="bg-white border border-indigo-200 rounded-xl px-3 py-2 outline-none">
+                        <input id="hi-cir-proto" type="text" placeholder="Protocolo anestésico (Ej. Propofol + Isoflurano)"
+                            class="bg-white border border-indigo-200 rounded-xl px-3 py-2 outline-none">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="cerrarModalHospital('modal-hospital-ingreso')" class="px-4 py-2 rounded-xl text-slate-500 hover:bg-slate-100 font-bold cursor-pointer">Cancelar</button>
+                    <button id="btn-hi-guardar" type="submit" class="btn-brand px-5 py-2.5 rounded-xl font-extrabold shadow-sm cursor-pointer">
+                        Confirmar Ingreso
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: FICHA HOSPITALARIA (KARDEX + SIGNOS + CIRUGÍA) -->
+    <div id="modal-hospital-ficha" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center z-50 p-3 sm:p-4">
+        <div class="bg-white rounded-3xl w-full max-w-4xl max-h-[93vh] flex flex-col shadow-2xl overflow-hidden text-xs">
+            <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/90 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="hf-avatar" class="w-12 h-12 rounded-2xl bg-slate-200 flex items-center justify-center text-2xl overflow-hidden shrink-0">🐾</div>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 id="hf-nombre" class="text-base font-extrabold text-slate-900 truncate">Paciente</h3>
+                            <span id="hf-jaula-badge" class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 font-bold text-[10px]">Box 1</span>
+                            <span id="hf-gravedad-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold">Estable</span>
+                        </div>
+                        <p id="hf-sub" class="text-[11px] text-slate-500 truncate mt-0.5"></p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-hf-wapp" type="button" onclick="enviarReporteHospitalWhatsApp()"
+                        class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-brands fa-whatsapp text-sm"></i> Reportar al Dueño
+                    </button>
+                    <button id="btn-hf-alta" type="button" onclick="abrirModalAltaHospital()"
+                        class="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl font-bold cursor-pointer">
+                        <i class="fa-solid fa-door-open mr-1"></i> Dar de Alta
+                    </button>
+                    <button id="btn-hf-epicrisis" type="button" onclick="imprimirEpicrisisActual()"
+                        class="hidden bg-slate-800 hover:bg-slate-700 text-white px-3.5 py-2 rounded-xl font-bold cursor-pointer">
+                        <i class="fa-solid fa-print mr-1"></i> Epicrisis
+                    </button>
+                    <button type="button" onclick="cerrarModalHospital('modal-hospital-ficha')" class="text-slate-400 hover:text-slate-700 p-1.5 cursor-pointer">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="hf-alertas" class="hidden px-5 py-2 bg-amber-50 border-b border-amber-200 text-[11px] text-amber-900 flex flex-wrap gap-3 font-semibold"></div>
+
+            <div class="px-5 pt-2 border-b border-slate-200 flex gap-4 font-bold text-xs bg-white">
+                <button type="button" data-hftab="kardex" onclick="cambiarTabFichaHospital('kardex', this)" class="hf-tab pb-2.5 border-b-2 border-blue-600 text-blue-600 cursor-pointer">
+                    <i class="fa-solid fa-syringe mr-1"></i>Kardex (Dosis)
+                </button>
+                <button type="button" data-hftab="signos" onclick="cambiarTabFichaHospital('signos', this)" class="hf-tab pb-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">
+                    <i class="fa-solid fa-heart-pulse mr-1"></i>Signos Vitales
+                </button>
+                <button type="button" data-hftab="cirugia" onclick="cambiarTabFichaHospital('cirugia', this)" class="hf-tab pb-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">
+                    <i class="fa-solid fa-notes-medical mr-1"></i>Ficha & Cirugía
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-5 space-y-5 bg-slate-50/40">
+                <!-- SUB-TAB 1: KARDEX -->
+                <div id="hf-panel-kardex" class="space-y-4">
+                    <form id="form-hosp-kardex" class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs">
+                        <p class="font-extrabold text-slate-800 text-[11px] uppercase tracking-wider">
+                            <i class="fa-solid fa-plus-circle text-brand mr-1"></i> Programar Medicamento o Fluido
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input id="hk-med" type="text" required placeholder="Medicamento / Fluido (Ej. Cefazolina)"
+                                class="border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-blue-500">
+                            <input id="hk-dosis" type="text" required placeholder="Dosis (Ej. 2.5 ml / 250 mg)"
+                                class="border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-blue-500">
+                            <select id="hk-via" class="border border-slate-200 rounded-xl px-3 py-2 bg-white outline-none">
+                                <option value="IV">Vía IV (Intravenosa)</option>
+                                <option value="Oral">Vía Oral</option>
+                                <option value="IM">Vía IM (Intramuscular)</option>
+                                <option value="SC">Vía SC (Subcutánea)</option>
+                                <option value="Fluido">Fluidoterapia</option>
+                                <option value="Tópica">Tópica / Curación</option>
+                                <option value="Oftálmica">Oftálmica</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Fecha 1ª toma</label>
+                                <input id="hk-fecha" type="date" required class="w-full border border-slate-200 rounded-xl px-2.5 py-2 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Hora 1ª toma</label>
+                                <input id="hk-hora" type="time" required class="w-full border border-slate-200 rounded-xl px-2.5 py-2 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Repetir cada</label>
+                                <select id="hk-freq" onchange="toggleCantidadKardex()" class="w-full border border-slate-200 rounded-xl px-2.5 py-2 bg-white outline-none">
+                                    <option value="0">Dosis única</option>
+                                    <option value="4">Cada 4 horas</option>
+                                    <option value="6">Cada 6 horas</option>
+                                    <option value="8" selected>Cada 8 horas</option>
+                                    <option value="12">Cada 12 horas</option>
+                                    <option value="24">Cada 24 horas</option>
+                                </select>
+                            </div>
+                            <div id="wrap-hk-cant">
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">N° de tomas</label>
+                                <input id="hk-cant" type="number" min="1" max="14" value="3" class="w-full border border-slate-200 rounded-xl px-2.5 py-2 outline-none">
+                            </div>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input id="hk-obs" type="text" placeholder="Nota opcional (Ej. Pasar lento en 15 min / con alimento)"
+                                class="flex-1 border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                            <button type="submit" class="btn-brand px-4 py-2 rounded-xl font-bold cursor-pointer shrink-0">
+                                + Agregar al Kardex
+                            </button>
+                        </div>
+                    </form>
+
+                    <div id="hf-lista-kardex" class="space-y-2"></div>
+                </div>
+
+                <!-- SUB-TAB 2: SIGNOS VITALES -->
+                <div id="hf-panel-signos" class="hidden space-y-4">
+                    <form id="form-hosp-signos" class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs">
+                        <p class="font-extrabold text-slate-800 text-[11px] uppercase tracking-wider">
+                            <i class="fa-solid fa-stethoscope text-rose-600 mr-1"></i> Nuevo Control de Signos Vitales
+                        </p>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Temp (°C)</label>
+                                <input id="hs-temp" type="number" step="0.1" min="30" max="45" placeholder="38.5" class="w-full border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">F. Cardíaca (lpm)</label>
+                                <input id="hs-fc" type="number" min="0" max="400" placeholder="110" class="w-full border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">F. Resp. (rpm)</label>
+                                <input id="hs-fr" type="number" min="0" max="200" placeholder="24" class="w-full border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Peso (kg)</label>
+                                <input id="hs-peso" type="number" step="0.1" min="0" max="200" placeholder="12.4" class="w-full border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input id="hs-mucosas" type="text" placeholder="Mucosas (Ej. Rosadas, TRC <2s)" class="border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                            <input id="hs-hidratacion" type="text" placeholder="Hidratación (Ej. Normohidratado)" class="border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                            <input id="hs-dolor" type="number" min="0" max="10" placeholder="Escala dolor (0 a 10)" class="border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input id="hs-nota" type="text" placeholder="Evolución (Ej. Comió bien, alerta, orinó normal, sin vómitos)"
+                                class="flex-1 border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                            <button type="submit" class="btn-brand px-4 py-2 rounded-xl font-bold cursor-pointer shrink-0">
+                                Guardar Control
+                            </button>
+                        </div>
+                    </form>
+
+                    <div id="hf-lista-signos" class="space-y-2"></div>
+                </div>
+
+                <!-- SUB-TAB 3: FICHA GENERAL Y CIRUGÍA -->
+                <div id="hf-panel-cirugia" class="hidden">
+                    <form id="form-hosp-editar" class="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tipo</label>
+                                <select id="he-tipo" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white outline-none">
+                                    <option value="hospitalizacion">🏥 Hospitalización</option>
+                                    <option value="cirugia">🔪 Cirugía</option>
+                                    <option value="observacion">👁️ Observación</option>
+                                    <option value="uci">🚨 UCI</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Jaula / Box</label>
+                                <input id="he-jaula" type="text" class="w-full border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Gravedad</label>
+                                <select id="he-gravedad" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-bold outline-none">
+                                    <option value="estable">🟢 Estable</option>
+                                    <option value="observacion">🟡 En observación</option>
+                                    <option value="delicado">🟠 Delicado</option>
+                                    <option value="critico">🔴 Crítico</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Veterinario</label>
+                                <select id="he-vet" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white outline-none"></select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Diagnóstico</label>
+                                <textarea id="he-diagnostico" rows="2" class="w-full border border-slate-200 rounded-xl p-2.5 outline-none"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Dieta / Cuidados</label>
+                                <textarea id="he-dieta" rows="2" class="w-full border border-slate-200 rounded-xl p-2.5 outline-none"></textarea>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-100 space-y-3">
+                            <p class="font-extrabold text-indigo-900 text-[11px] uppercase"><i class="fa-solid fa-kit-medical mr-1"></i> Hoja Quirúrgica (Opcional)</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <input id="he-cir-proc" type="text" placeholder="Procedimiento quirúrgico" class="border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                                <input id="he-cir-cirujano" type="text" placeholder="Cirujano principal" class="border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                                <input id="he-cir-anest" type="text" placeholder="Anestesiólogo / Asistente" class="border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <input id="he-cir-proto" type="text" placeholder="Protocolo anestésico" class="sm:col-span-1 border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                                <input id="he-cir-ini" type="text" placeholder="Hora inicio (Ej. 10:15)" class="border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                                <input id="he-cir-fin" type="text" placeholder="Hora fin (Ej. 11:30)" class="border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                            </div>
+                            <textarea id="he-cir-hallazgos" rows="3" placeholder="Descripción del procedimiento, hallazgos intraoperatorios y suturas..."
+                                class="w-full border border-slate-200 rounded-xl p-3 outline-none"></textarea>
+                        </div>
+
+                        <div class="flex justify-end">
+                            <button id="btn-he-guardar" type="submit" class="btn-brand px-5 py-2.5 rounded-xl font-bold cursor-pointer">
+                                Guardar Ficha Hospitalaria
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: DAR DE ALTA / EPICRISIS -->
+    <div id="modal-hospital-alta" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-4 text-xs">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                    <h3 id="ha-titulo" class="text-base font-extrabold text-slate-900">Dar de Alta Médica</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Cierra la hospitalización y genera la epicrisis para el dueño.</p>
+                </div>
+                <button type="button" onclick="cerrarModalHospital('modal-hospital-alta')" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="form-hospital-alta" class="space-y-3.5">
+                <div>
+                    <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Condición de egreso</label>
+                    <select id="ha-estado" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-white font-bold outline-none">
+                        <option value="alta_medica">✅ Alta Médica (Recuperado / Ambulatorio)</option>
+                        <option value="remitido">🚑 Remitido a Especialista / Otro Centro</option>
+                        <option value="fallecido">🕊️ Fallecido</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Resumen de evolución / Epicrisis</label>
+                    <textarea id="ha-resumen" rows="3" maxlength="1000" placeholder="Evolución durante la estadía, respuesta al tratamiento y estado al egreso..."
+                        class="w-full border border-slate-200 rounded-xl p-3 outline-none focus:border-blue-500"></textarea>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-500 uppercase text-[10px] mb-1">Recomendaciones y medicación en casa (visible en Carnet)</label>
+                    <textarea id="ha-recomendaciones" rows="3" maxlength="1000" placeholder="Ej. Collar isabelino 7 días, antibiótico cada 12h, control de puntos el viernes..."
+                        class="w-full border border-slate-200 rounded-xl p-3 outline-none focus:border-blue-500"></textarea>
+                </div>
+
+                <label class="flex items-center gap-2.5 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5 cursor-pointer font-semibold text-emerald-900">
+                    <input id="ha-guardar-historial" type="checkbox" checked class="accent-emerald-600 w-4 h-4">
+                    <span>Guardar automáticamente en el historial clínico y Carnet Digital del dueño</span>
+                </label>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="cerrarModalHospital('modal-hospital-alta')" class="px-4 py-2 rounded-xl text-slate-500 hover:bg-slate-100 font-bold cursor-pointer">Cancelar</button>
+                    <button id="btn-ha-confirmar" type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-5 py-2.5 rounded-xl font-extrabold cursor-pointer">
+                        Confirmar Alta y Cerrar Box
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
