@@ -34,65 +34,54 @@
         </div>
 
         <nav class="p-3.5 space-y-1 text-xs">
-            <p class="px-3 pt-1 pb-1.5 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Operación Diaria</p>
+            <p class="px-3 pt-1 pb-1.5 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Mi Día</p>
 
             <button data-vista="vista-resumen" onclick="mostrarVista('vista-resumen', this)" class="nav-btn nav-active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition cursor-pointer">
-                <i class="fa-solid fa-sun w-4 text-center"></i>
-                <span>Tablero "Buenos Días"</span>
+                <i class="fa-solid fa-house w-4 text-center"></i>
+                <span>Inicio (Hoy)</span>
             </button>
 
             <button id="nav-pos" data-vista="vista-pos" onclick="mostrarVista('vista-pos', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
                 <i class="fa-solid fa-cash-register w-4 text-center text-emerald-600"></i>
-                <span>Caja POS & Comisiones</span>
+                <span>Cobrar (Caja)</span>
             </button>
 
-            <button data-vista="vista-mascotas" onclick="mostrarVista('vista-mascotas', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+            <button id="nav-mascotas" data-vista="vista-mascotas" onclick="mostrarVista('vista-mascotas', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
                 <i class="fa-solid fa-paw w-4 text-center text-brand"></i>
-                <span>Mascotas & Placas QR</span>
+                <span id="nav-mascotas-lbl">Mascotas & QR</span>
                 <span id="badge-pets-count" class="ml-auto bg-slate-100 text-slate-600 font-bold px-2 py-0.5 rounded-full text-[10px]">0</span>
             </button>
 
-            <button data-vista="vista-spa" onclick="mostrarVista('vista-spa', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
-                <i class="fa-solid fa-shower w-4 text-center text-purple-600"></i>
-                <span>Monitor Pet Spa</span>
+            <button id="nav-spa" data-require-mod="spa" data-vista="vista-spa" onclick="mostrarVista('vista-spa', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                <i class="fa-solid fa-scissors w-4 text-center text-purple-600"></i>
+                <span>Peluquería (Spa)</span>
                 <span id="badge-spa-count" class="ml-auto bg-purple-100 text-purple-700 font-bold px-2 py-0.5 rounded-full text-[10px]">0</span>
             </button>
 
-            <button data-vista="vista-catalogo" onclick="mostrarVista('vista-catalogo', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
-                <i class="fa-solid fa-tags w-4 text-center"></i>
-                <span>Catálogo 360° y Tiempos</span>
+            <button id="nav-catalogo" data-vista="vista-catalogo" onclick="mostrarVista('vista-catalogo', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                <i class="fa-solid fa-tags w-4 text-center text-amber-600"></i>
+                <span id="nav-catalogo-lbl">Precios y Stock</span>
             </button>
 
             <button data-vista="vista-crm" onclick="mostrarVista('vista-crm', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
-                <i class="fa-solid fa-users-viewfinder w-4 text-center"></i>
-                <span>CRM Prospectos (IA)</span>
+                <i class="fa-solid fa-comments w-4 text-center text-sky-600"></i>
+                <span>Mensajes y Leads</span>
                 <span id="badge-leads-count" class="ml-auto bg-brand-soft text-brand font-bold px-2 py-0.5 rounded-full text-[10px]">0</span>
             </button>
 
-            <p class="px-3 pt-4 pb-1.5 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Personalización & Seguridad</p>
-
-            <button id="nav-branding" data-vista="vista-branding" onclick="mostrarVista('vista-branding', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
-                <i class="fa-solid fa-palette w-4 text-center"></i>
-                <span>Marca Blanca & Portal</span>
-            </button>
-
-            <button id="nav-equipo" data-vista="vista-equipo" onclick="mostrarVista('vista-equipo', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
-                <i class="fa-solid fa-users-gear w-4 text-center"></i>
-                <span>Equipo y Roles</span>
-            </button>
-
-            <button id="nav-whatsapp" data-vista="vista-config" onclick="mostrarVista('vista-config', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
-                <i class="fa-brands fa-whatsapp w-4 text-center text-emerald-600"></i>
-                <span>WhatsApp, Horarios & Pagos</span>
-            </button>
-
-            <button id="nav-seguridad" data-vista="vista-seguridad" onclick="mostrarVista('vista-seguridad', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
-                <i class="fa-solid fa-shield-halved w-4 text-center text-indigo-600"></i>
-                <span>Seguridad & Bitácora</span>
-            </button>
+            <div class="pt-3 mt-3 border-t border-slate-100 space-y-1">
+                <button id="nav-configuracion" data-vista="vista-config" onclick="abrirConfiguracion()" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                    <i class="fa-solid fa-gear w-4 text-center text-slate-500"></i>
+                    <span>Configuración</span>
+                    <i class="fa-solid fa-chevron-right ml-auto text-[10px] text-slate-400"></i>
+                </button>
+            </div>
 
             <div class="mt-4 pt-4 border-t border-slate-100 px-3">
-                <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Módulos Activos</p>
+                <div class="flex items-center justify-between mb-2">
+                    <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Líneas Activas</p>
+                    <button id="btn-editar-lineas-sidebar" onclick="irAVista('vista-config')" class="text-[10px] font-bold text-brand hover:underline cursor-pointer">Editar</button>
+                </div>
                 <div id="chips-modulos-activos" class="flex flex-wrap gap-1.5"></div>
             </div>
         </nav>

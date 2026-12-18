@@ -1,7 +1,78 @@
 /**
- * Módulo de Catálogo 360° (Servicios, Tiempos, Sinónimos e Inventario Fraccionado)
+ * Módulo de Catálogo Camaleón (Servicios, Tiempos, Sinónimos e Inventario Fraccionado)
  */
 let filtroCatModulo = 'todos';
+
+function obtenerModulosCatalogoActivosUI() {
+    const mod = window.PanelState.currentTenant?.modulos || {};
+    const activos = [];
+    if (mod.vet) activos.push('veterinaria');
+    if (mod.spa) activos.push('spa');
+    if (mod.shop) activos.push('shop');
+    if (mod.guarderia) activos.push('guarderia');
+    if (mod.domicilios) activos.push('domicilios');
+    return activos;
+}
+
+function obtenerTasaIvaCatalogo() {
+    const t = window.PanelState.currentTenant;
+    if (t?.fiscal?.responsableIva === false) return 0;
+    return t?.pais === 'CO' ? 19 : 15;
+}
+
+function sincronizarCatalogoPorModulos() {
+    const activos = obtenerModulosCatalogoActivosUI();
+    const setActivos = new Set(activos);
+    const mod = window.PanelState.currentTenant?.modulos || {};
+
+    // Ocultar pestañas de filtro cuyos módulos estén apagados
+    document.querySelectorAll('.cat-tab').forEach(btn => {
+        const attr = btn.getAttribute('onclick') || '';
+        const match = attr.match(/filtrarCatalogo\(['"]([^'"]+)['"]/);
+        const key = match ? match[1] : 'todos';
+        if (key === 'todos') {
+            btn.classList.remove('hidden');
+        } else {
+            btn.classList.toggle('hidden', setActivos.size > 0 && !setActivos.has(key));
+        }
+    });
+
+    if (filtroCatModulo !== 'todos' && setActivos.size > 0 && !setActivos.has(filtroCatModulo)) {
+        filtroCatModulo = 'todos';
+        const btnTodos = document.querySelector('.cat-tab[onclick*="\'todos\'"]');
+        filtrarCatalogo('todos', btnTodos);
+        return;
+    }
+
+    // Ajustar selector de módulo en el modal de creación
+    const selMod = document.getElementById('cat-modulo');
+    if (selMod) {
+        Array.from(selMod.options).forEach(opt => {
+            const visible = setActivos.size === 0 || setActivos.has(opt.value);
+            opt.hidden = !visible;
+            opt.disabled = !visible;
+        });
+        if (setActivos.size > 0 && !setActivos.has(selMod.value)) {
+            selMod.value = activos[0];
+        }
+    }
+
+    // Si Pet Shop está apagado, ocultar opción "producto" en el modal
+    const selTipo = document.getElementById('cat-tipo');
+    if (selTipo) {
+        const optProd = Array.from(selTipo.options).find(o => o.value === 'producto');
+        if (optProd) {
+            optProd.hidden = !mod.shop;
+            optProd.disabled = !mod.shop;
+        }
+        if (!mod.shop && selTipo.value === 'producto') {
+            selTipo.value = 'servicio';
+            toggleCamposTipo();
+        }
+    }
+
+    renderizarCatalogo();
+}
 
 async function cargarCatalogo() {
     try {
@@ -9,7 +80,8 @@ async function cargarCatalogo() {
         const json = await res.json();
         if (res.ok && json.success) {
             window.PanelState.catalogItems = json.data || [];
-            renderizarCatalogo();
+            sincronizarCatalogoPorModulos();
+            if (typeof actualizarOnboardingPasos === 'function') actualizarOnboardingPasos();
         }
     } catch (_) {
         toast('Error cargando catálogo', 'error');
@@ -19,9 +91,12 @@ async function cargarCatalogo() {
 function filtrarCatalogo(mod, btn) {
     filtroCatModulo = mod;
     document.querySelectorAll('.cat-tab').forEach(b => {
-        b.className = 'cat-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 cursor-pointer';
+        const oculto = b.classList.contains('hidden');
+        b.className = 'cat-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 cursor-pointer' + (oculto ? ' hidden' : '');
     });
-    if (btn) btn.className = 'cat-tab px-3 py-1.5 rounded-lg text-xs font-bold btn-brand cursor-pointer';
+    if (btn) {
+        btn.className = 'cat-tab px-3 py-1.5 rounded-lg text-xs font-bold btn-brand cursor-pointer';
+    }
     renderizarCatalogo();
 }
 
@@ -29,10 +104,12 @@ function renderizarCatalogo() {
     const tbody = document.getElementById('tabla-catalogo-body');
     if (!tbody) return;
     const q = (document.getElementById('cat-search')?.value || '').trim().toLowerCase();
-    const iva = window.PanelState.currentTenant?.pais === 'CO' ? 19 : 15;
+    const iva = obtenerTasaIvaCatalogo();
+    const setActivos = new Set(obtenerModulosCatalogoActivosUI());
     const items = window.PanelState.catalogItems || [];
 
     const lista = items.filter(it => {
+        if (setActivos.size > 0 && !setActivos.has(it.modulo)) return false;
         const okMod = filtroCatModulo === 'todos' || it.modulo === filtroCatModulo;
         const txt = `${it.nombre} ${(it.sinonimos || []).join(' ')} ${it.sku || ''}`.toLowerCase();
         return okMod && (!q || txt.includes(q));
@@ -42,7 +119,7 @@ function renderizarCatalogo() {
         tbody.innerHTML = `
             <tr>
                 <td colspan="5" class="p-10 text-center">
-                    <p class="text-sm font-bold text-slate-700">Tu catálogo está vacío todavía</p>
+                    <p class="text-sm font-bold text-slate-700">No tienes ítems en tus líneas activas todavía</p>
                     <p class="text-xs text-slate-400 mt-1 mb-4">Haz clic en "Plantillas 1-Clic" para cargar servicios listos según tu país o crea el primero.</p>
                     <button onclick="cargarPlantillasBase()" class="btn-brand px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">
                         ✨ Cargar Plantillas 1-Clic
@@ -57,11 +134,13 @@ function renderizarCatalogo() {
         veterinaria: 'bg-emerald-50 text-emerald-700',
         spa: 'bg-purple-50 text-purple-700',
         shop: 'bg-amber-50 text-amber-800',
-        guarderia: 'bg-sky-50 text-sky-700'
+        guarderia: 'bg-sky-50 text-sky-700',
+        domicilios: 'bg-rose-50 text-rose-700'
     };
 
     tbody.innerHTML = lista.map(it => {
-        const pvp = it.impuestoAplicable ? it.precio * (1 + iva / 100) : it.precio;
+        const cobraIvaItem = iva > 0 && Boolean(it.impuestoAplicable);
+        const pvp = cobraIvaItem ? it.precio * (1 + iva / 100) : it.precio;
         const colTiempoStock = it.tipo === 'producto'
             ? `<span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-xs font-bold">Stock: ${it.inventario?.stockActual ?? 0}${it.inventario?.esFraccionado ? ' · Al peso' : ''}</span>`
             : `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-mono text-xs font-bold">${it.duracionMinutos} min</span>`;
@@ -78,8 +157,8 @@ function renderizarCatalogo() {
                 </td>
                 <td class="p-4 text-xs">
                     <p class="font-semibold text-slate-700">${formatearMoneda(it.precio)}</p>
-                    <span class="text-[10px] font-bold ${it.impuestoAplicable ? 'text-amber-600' : 'text-emerald-600'}">
-                        ${it.impuestoAplicable ? `Gravado +${iva}%` : 'Exento 0%'}
+                    <span class="text-[10px] font-bold ${cobraIvaItem ? 'text-amber-600' : 'text-emerald-600'}">
+                        ${cobraIvaItem ? `Gravado +${iva}%` : 'Exento 0%'}
                     </span>
                 </td>
                 <td class="p-4 font-extrabold text-slate-900 text-sm">${formatearMoneda(pvp)}</td>
@@ -99,6 +178,7 @@ async function cargarPlantillasBase() {
     if (res.ok && json.success) {
         toast(json.message);
         await cargarCatalogo();
+        if (typeof renderizarCatalogoPos === 'function') renderizarCatalogoPos();
         cargarResumen();
     } else {
         toast(json.message || 'No se pudieron cargar plantillas', 'error');
@@ -109,12 +189,15 @@ function toggleCamposTipo() {
     const esProd = document.getElementById('cat-tipo').value === 'producto';
     document.getElementById('bloque-inventario').classList.toggle('hidden', !esProd);
     document.getElementById('wrap-duracion').classList.toggle('hidden', esProd);
-    if (esProd) document.getElementById('cat-modulo').value = 'shop';
+    if (esProd && window.PanelState.currentTenant?.modulos?.shop) {
+        document.getElementById('cat-modulo').value = 'shop';
+    }
 }
 
 function sugerirIvaPorModulo() {
     const mod = document.getElementById('cat-modulo').value;
-    document.getElementById('cat-iva').value = mod === 'veterinaria' ? 'false' : 'true';
+    const responsableIva = window.PanelState.currentTenant?.fiscal?.responsableIva !== false;
+    document.getElementById('cat-iva').value = (!responsableIva || mod === 'veterinaria') ? 'false' : 'true';
 }
 
 function abrirModalCatalogo() {
@@ -122,6 +205,16 @@ function abrirModalCatalogo() {
     document.getElementById('cat-id').value = '';
     document.getElementById('modal-cat-titulo').textContent = 'Nuevo Ítem de Catálogo';
     document.getElementById('wrap-fraccionado').classList.add('hidden');
+    sincronizarCatalogoPorModulos();
+    const activos = obtenerModulosCatalogoActivosUI();
+    if (activos.length) {
+        document.getElementById('cat-modulo').value = activos[0];
+        if (activos.length === 1 && activos[0] === 'shop') {
+            document.getElementById('cat-tipo').value = 'producto';
+        } else {
+            document.getElementById('cat-tipo').value = 'servicio';
+        }
+    }
     toggleCamposTipo();
     sugerirIvaPorModulo();
     document.getElementById('modal-catalogo').classList.remove('hidden');
@@ -134,6 +227,7 @@ function cerrarModalCatalogo() {
 function editarItemCatalogo(id) {
     const it = (window.PanelState.catalogItems || []).find(x => x._id === id);
     if (!it) return;
+    sincronizarCatalogoPorModulos();
     document.getElementById('cat-id').value = it._id;
     document.getElementById('modal-cat-titulo').textContent = 'Editar Ítem de Catálogo';
     document.getElementById('cat-tipo').value = it.tipo || 'servicio';
@@ -162,6 +256,7 @@ async function eliminarItemCatalogo(id) {
     if (res.ok) {
         toast('Ítem eliminado del catálogo');
         await cargarCatalogo();
+        if (typeof renderizarCatalogoPos === 'function') renderizarCatalogoPos();
         cargarResumen();
     } else {
         toast('No se pudo eliminar el ítem', 'error');
@@ -211,6 +306,7 @@ document.addEventListener('DOMContentLoaded', () => {
             toast(id ? 'Ítem actualizado en MongoDB' : 'Ítem guardado en MongoDB');
             cerrarModalCatalogo();
             await cargarCatalogo();
+            if (typeof renderizarCatalogoPos === 'function') renderizarCatalogoPos();
             cargarResumen();
         } else {
             toast(json.message || 'Error guardando ítem', 'error');

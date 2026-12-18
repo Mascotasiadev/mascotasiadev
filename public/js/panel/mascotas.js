@@ -1,5 +1,5 @@
 /**
- * Módulo de Mascotas, Dueños, Placas QR, Carnet Privado, Vacunas, Recetas IA y Firma Táctil
+ * Módulo Camaleón de Mascotas, Dueños, Placas QR, Carnet Privado, Vacunas, Recetas IA y Firma Táctil
  */
 let petFotoBase64 = '';
 let fichaPetActual = null;
@@ -8,6 +8,10 @@ let firmaDibujando = false;
 let firmaTieneTrazos = false;
 let confirmarRotacionTimer = null;
 let confirmarRotacionActivo = false;
+
+function tieneModuloVetActivo() {
+    return window.PanelState.currentTenant?.modulos?.vet !== false;
+}
 
 async function cargarMascotas() {
     try {
@@ -36,6 +40,7 @@ function renderizarMascotas() {
     const q = (document.getElementById('pet-search')?.value || '').trim().toLowerCase();
     const filtro = document.getElementById('pet-filter')?.value || 'todos';
     const pets = window.PanelState.pets || [];
+    const esVet = tieneModuloVetActivo();
 
     const lista = pets.filter(p => {
         if (filtro === 'perdidos' && !p.modoPerdido?.activo) return false;
@@ -71,6 +76,17 @@ function renderizarMascotas() {
         const consultasCount = (p.consultas || []).length;
         const telLimpio = String(p.dueno?.telefono || '').replace(/\D/g, '');
 
+        const badgesClinicos = esVet
+            ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">💉 ${vacunasCount}</span>
+               <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold">🩺 ${consultasCount}</span>`
+            : `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">🪪 Carnet QR</span>`;
+
+        const btnClinica = esVet
+            ? `<button onclick="abrirFichaMascota('${p._id}', 'consultas')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer" title="Consultas y Recetas IA">
+                   <i class="fa-solid fa-stethoscope"></i>
+               </button>`
+            : '';
+
         return `
             <article class="bg-white border ${perdido ? 'border-red-400 ring-2 ring-red-100' : 'border-slate-200/80'} rounded-2xl p-4 shadow-xs hover:shadow-md transition flex flex-col justify-between gap-3">
                 <div class="space-y-3">
@@ -86,8 +102,7 @@ function renderizarMascotas() {
                             <p class="text-xs text-slate-500 truncate">${escapeHtml(p.raza || 'Mestizo')} ${p.pesoKg ? '· ' + p.pesoKg + ' kg' : ''}</p>
                             <div class="flex flex-wrap gap-1.5 mt-1.5">
                                 ${perdido ? '<span class="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold animate-pulse">🚨 PERDIDO</span>' : ''}
-                                <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">💉 ${vacunasCount}</span>
-                                <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold">🩺 ${consultasCount}</span>
+                                ${badgesClinicos}
                             </div>
                         </div>
                     </div>
@@ -105,9 +120,7 @@ function renderizarMascotas() {
                     <button onclick="abrirFichaMascota('${p._id}', 'qr')" class="flex-1 btn-brand py-2 rounded-xl text-xs font-bold cursor-pointer">
                         <i class="fa-solid fa-qrcode mr-1"></i> Ficha & QR
                     </button>
-                    <button onclick="abrirFichaMascota('${p._id}', 'consultas')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer" title="Consultas y Recetas IA">
-                        <i class="fa-solid fa-stethoscope"></i>
-                    </button>
+                    ${btnClinica}
                 </div>
             </article>
         `;
@@ -208,7 +221,7 @@ function editarMascotaActual() {
 }
 
 // ==========================================================
-// FICHA 360° (QR + CARNET PRIVADO + MODO PERDIDO + VACUNAS + CONSULTAS)
+// FICHA 360° CAMALEÓN (QR + CARNET PRIVADO + CLÍNICA SI VET ACTIVO)
 // ==========================================================
 function actualizarPetEnMemoria(petActualizado) {
     const lista = window.PanelState.pets || [];
@@ -227,15 +240,24 @@ async function abrirFichaMascota(petId, tabInicial = 'qr') {
     fichaPetActual = pet;
     resetBotonRotar();
 
+    const esVet = tieneModuloVetActivo();
     const rol = window.PanelState.currentUser?.rol || '';
-    const puedeClinica = ['superadmin', 'admin_tienda', 'veterinario'].includes(rol);
+    const puedeClinica = esVet && ['superadmin', 'admin_tienda', 'veterinario'].includes(rol);
+
+    // Ocultar pestañas clínicas si Veterinaria está apagada
+    document.querySelector('.ficha-tab[data-tab="vacunas"]')?.classList.toggle('hidden', !esVet);
+    document.querySelector('.ficha-tab[data-tab="consultas"]')?.classList.toggle('hidden', !esVet);
     document.getElementById('wrap-form-vacuna')?.classList.toggle('hidden', !puedeClinica);
     document.getElementById('wrap-form-consulta')?.classList.toggle('hidden', !puedeClinica);
 
+    const tabDestino = esVet ? tabInicial : 'qr';
+
     pintarEncabezadoFicha(pet);
     pintarModoPerdidoYGps(pet);
-    pintarVacunas(pet);
-    pintarConsultas(pet);
+    if (esVet) {
+        pintarVacunas(pet);
+        pintarConsultas(pet);
+    }
 
     document.getElementById('con-firmante').value = pet.dueno?.nombre || '';
     document.getElementById('con-peso').value = pet.pesoKg ?? '';
@@ -243,8 +265,8 @@ async function abrirFichaMascota(petId, tabInicial = 'qr') {
 
     document.getElementById('modal-ficha-mascota').classList.remove('hidden');
 
-    const btnTab = document.querySelector(`.ficha-tab[data-tab="${tabInicial}"]`);
-    cambiarTabFicha(tabInicial, btnTab);
+    const btnTab = document.querySelector(`.ficha-tab[data-tab="${tabDestino}"]`);
+    cambiarTabFicha(tabDestino, btnTab);
     await cargarImagenQR(pet._id);
 }
 
@@ -254,6 +276,7 @@ function cerrarFichaMascota() {
 }
 
 function cambiarTabFicha(tab, btn) {
+    if (!tieneModuloVetActivo() && tab !== 'qr') tab = 'qr';
     ['qr', 'vacunas', 'consultas'].forEach(t => {
         document.getElementById(`tab-ficha-${t}`)?.classList.toggle('hidden', t !== tab);
     });
@@ -312,8 +335,25 @@ function enviarCarnetWhatsApp() {
         toast('Esta ficha no tiene número de WhatsApp registrado', 'error');
         return;
     }
-    const clinica = window.PanelState.currentTenant?.nombreNegocio || 'tu veterinaria';
-    const msg = `¡Hola ${fichaPetActual.dueno?.nombre || ''}! 🐾\n\nAquí tienes el *Carnet Digital Privado de ${fichaPetActual.nombre}* en *${clinica}* (vacunas, recetas, citas, estado de Pet Spa y botón de emergencia):\n\n🔒 ${qrActualCache.urlCarnetPrivado}\n\n_(Guarda este enlace en tu celular y no lo compartas con desconocidos. Código de placa: ${fichaPetActual.qrCode})_`;
+
+    const t = window.PanelState.currentTenant || {};
+    const clinica = t.nombreNegocio || 'tu veterinaria';
+    const portalUrl = t.slug ? `${window.location.origin}/c/${t.slug}` : window.location.origin;
+    const plantilla = (t.mensajeria?.plantillas?.bienvenida_carnet || '').trim();
+
+    let msg = '';
+    if (plantilla) {
+        msg = plantilla
+            .replace(/\{dueno\}/gi, fichaPetActual.dueno?.nombre || '')
+            .replace(/\{mascota\}/gi, fichaPetActual.nombre || '')
+            .replace(/\{clinica\}/gi, clinica)
+            .replace(/\{link_carnet\}/gi, qrActualCache.urlCarnetPrivado)
+            .replace(/\{link_portal\}/gi, portalUrl);
+        msg += `\n\n_(Código de placa: ${fichaPetActual.qrCode})_`;
+    } else {
+        msg = `¡Hola ${fichaPetActual.dueno?.nombre || ''}! 🐾\n\nAquí tienes el *Carnet Digital Privado de ${fichaPetActual.nombre}* en *${clinica}*:\n\n🔒 ${qrActualCache.urlCarnetPrivado}\n\n_(Guarda este enlace en tu celular y no lo compartas con desconocidos. Código de placa: ${fichaPetActual.qrCode})_`;
+    }
+
     window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
 }
 
@@ -411,7 +451,7 @@ function pintarModoPerdidoYGps(p) {
     const box = document.getElementById('qr-ultimo-gps');
     const gps = p.modoPerdido?.ultimoEscaneoGps;
     if (!gps || (!gps.fecha && !gps.lat)) {
-        box.innerHTML = `<p class="font-bold text-slate-700 mb-1"><i class="fa-solid fa-location-dot text-blue-600 mr-1.5"></i>Último Escaneo GPS</p><p class="text-slate-400">Sin escaneos registrados todavía.</p>`;
+        box.innerHTML = '<p class="font-bold text-slate-700 mb-1"><i class="fa-solid fa-location-dot text-blue-600 mr-1.5"></i>Último Escaneo GPS</p><p class="text-slate-400">Sin escaneos registrados todavía.</p>';
         return;
     }
 

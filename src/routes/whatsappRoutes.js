@@ -14,7 +14,7 @@ const {
     verifyMetaSignature,
     verifyTurnstileToken
 } = require('../middleware/security');
-const { requireAuth, resolveTenantScope } = require('../middleware/auth');
+const { requireAuth, requireRole, resolveTenantScope } = require('../middleware/auth');
 const { decryptText } = require('../utils/crypto');
 const { registrarAuditoria } = require('../utils/audit');
 
@@ -49,6 +49,16 @@ function hashIp(ip = '') {
 
 function limpiarMapaSiExcede(map, maxEntries = 4000) {
     if (map.size > maxEntries) map.clear();
+}
+
+function obtenerModulosCatalogoActivos(modulos = {}) {
+    const activos = [];
+    if (modulos.vet) activos.push('veterinaria');
+    if (modulos.spa) activos.push('spa');
+    if (modulos.shop) activos.push('shop');
+    if (modulos.guarderia) activos.push('guarderia');
+    if (modulos.domicilios) activos.push('domicilios');
+    return activos;
 }
 
 function registrarYVerificarCircuitoGlobal() {
@@ -161,7 +171,68 @@ router.get('/webhook', (req, res) => {
 });
 
 // ====================================================
-// 2. RECEPCIÓN DE MENSAJES DESDE META
+// 2. PROBAR CREDENCIALES DE META CLOUD API EN VIVO
+// ====================================================
+router.post('/test-credentials', requireAuth, requireRole('superadmin', 'admin_tienda'), resolveTenantScope, async (req, res) => {
+    try {
+        if (!req.tenantId) return res.status(400).json({ success: false, message: 'Falta tenantId.' });
+
+        const tenant = await Tenant.findOne({ tenantId: req.tenantId }).select('+whatsappApi.tokenCifrado');
+        if (!tenant) return res.status(404).json({ success: false, message: 'Negocio no encontrado.' });
+
+        const phoneNumberId = String(req.body.phoneNumberId || tenant.whatsappApi?.phoneNumberId || '').replace(/[^\d]/g, '');
+        let token = String(req.body.tokenPlano || '').trim();
+        if (!token && tenant.whatsappApi?.tokenCifrado) {
+            token = decryptText(tenant.whatsappApi.tokenCifrado);
+        }
+
+        if (!phoneNumberId || !token) {
+            return res.status(400).json({
+                success: false,
+                message: 'Ingresa el Phone Number ID y un Token permanente de Meta (o guárdalos primero) para probar la conexión.'
+            });
+        }
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+
+        let metaRes;
+        try {
+            metaRes = await fetch(`https://graph.facebook.com/v25.0/${phoneNumberId}?fields=display_phone_number,verified_name,quality_rating`, {
+                headers: { 'Authorization': `Bearer ${token}` },
+                signal: controller.signal
+            });
+        } finally {
+            clearTimeout(timeout);
+        }
+
+        const data = await metaRes.json().catch(() => ({}));
+        if (!metaRes.ok || data.error) {
+            const msgMeta = data.error?.message || `Meta respondió con código ${metaRes.status}`;
+            await registrarAuditoria(req, { accion: 'WHATSAPP_API_TEST_FAIL', detalles: { phoneNumberId, status: metaRes.status } });
+            return res.status(400).json({
+                success: false,
+                message: `Meta rechazó las llaves: ${msgMeta}`
+            });
+        }
+
+        await registrarAuditoria(req, { accion: 'WHATSAPP_API_TEST_OK', detalles: { phoneNumberId, verifiedName: data.verified_name || '' } });
+        res.status(200).json({
+            success: true,
+            message: `Conexión verificada: ${data.verified_name || 'Cuenta WhatsApp'} (${data.display_phone_number || phoneNumberId})`,
+            data: {
+                displayPhoneNumber: data.display_phone_number || '',
+                verifiedName: data.verified_name || '',
+                qualityRating: data.quality_rating || 'UNKNOWN'
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: 'No se pudo conectar con los servidores de Meta. Intenta nuevamente.' });
+    }
+});
+
+// ====================================================
+// 3. RECEPCIÓN DE MENSAJES DESDE META
 // ====================================================
 router.post('/webhook', verifyMetaSignature, async (req, res) => {
     try {
@@ -188,7 +259,7 @@ router.post('/webhook', verifyMetaSignature, async (req, res) => {
 
                 const tenant = await Tenant.findOne({
                     $or: [
-                        { 'whatsappApi.phoneNumberId': phoneNumberId },
+                        { 'whatsappApi.usaApiPropia': true, 'whatsappApi.phoneNumberId': phoneNumberId },
                         { tenantId: phoneNumberId }
                     ]
                 }).select('+whatsappApi.tokenCifrado');
@@ -211,7 +282,7 @@ router.post('/webhook', verifyMetaSignature, async (req, res) => {
 });
 
 // ====================================================
-// 3. SIMULADOR INTERNO (SOLO USUARIOS AUTENTICADOS)
+// 4. SIMULADOR INTERNO (SOLO USUARIOS AUTENTICADOS)
 // ====================================================
 router.post('/simulate', requireAuth, resolveTenantScope, publicChatMinuteLimiter, async (req, res) => {
     try {
@@ -245,7 +316,7 @@ router.post('/simulate', requireAuth, resolveTenantScope, publicChatMinuteLimite
 });
 
 // ====================================================
-// 4. CHAT PÚBLICO DEL PORTAL (/c/:slug)
+// 5. CHAT PÚBLICO DEL PORTAL (/c/:slug)
 // ====================================================
 router.post('/public-chat/:slug', publicChatMinuteLimiter, publicChatDailyLimiter, async (req, res) => {
     try {
@@ -284,7 +355,7 @@ router.post('/public-chat/:slug', publicChatMinuteLimiter, publicChatDailyLimite
 });
 
 // ====================================================
-// 5. NÚCLEO COGNITIVO CON FUNCTION CALLING CORREGIDO
+// 6. NÚCLEO COGNITIVO (RESPETA MÓDULOS ACTIVOS + FUNCTION CALLING)
 // ====================================================
 async function procesarMensajeAgente({ req, tenant, fromPhone, text, esSimulador = false }) {
     const waFallback = tenant.telefonoWhatsAppPublico
@@ -369,7 +440,12 @@ async function procesarMensajeAgente({ req, tenant, fromPhone, text, esSimulador
     }
     contacto.lastInteraction = ahora;
 
-    const catalogo = await CatalogItem.find({ tenantId: tenant.tenantId, activo: true }).lean();
+    // Solo pasar a la IA los ítems de módulos ACTIVOS
+    const modulosPermitidos = obtenerModulosCatalogoActivos(tenant.modulos || {});
+    const filtroCat = { tenantId: tenant.tenantId, activo: true };
+    if (modulosPermitidos.length > 0) filtroCat.modulo = { $in: modulosPermitidos };
+
+    const catalogo = await CatalogItem.find(filtroCat).lean();
     const systemInstruction = PromptAssemblerService.buildSystemInstruction(tenant, catalogo);
 
     let respuestaIA = `¡Hola! Gracias por escribir a ${tenant.nombreNegocio}. En breve te atendemos.${waFallback}`;
@@ -390,7 +466,6 @@ async function procesarMensajeAgente({ req, tenant, fromPhone, text, esSimulador
                 generationConfig: { maxOutputTokens: 380 }
             });
 
-            // Copia limpia por cada intento de modelo
             const contents = baseContents.map(c => ({ role: c.role, parts: [...c.parts] }));
 
             for (let paso = 0; paso < 3; paso++) {
@@ -413,7 +488,6 @@ async function procesarMensajeAgente({ req, tenant, fromPhone, text, esSimulador
                             }
                         });
                     }
-                    // Gemini API requiere role: 'user' para functionResponse
                     contents.push({ role: 'user', parts: functionResponses });
                     continue;
                 }
@@ -464,7 +538,7 @@ async function enviarMensajeWhatsApp(tenant, phoneNumberId, to, text) {
     let token = '';
     if (tenant?.whatsappApi?.usaApiPropia && tenant.whatsappApi.tokenCifrado) {
         token = decryptText(tenant.whatsappApi.tokenCifrado);
-    } else if (process.env.WHATSAPP_TOKEN || process.env.WHATSAPP_API_TOKEN) {
+    } else if (tenant?.tenantId === process.env.WHATSAPP_PHONE_ID && (process.env.WHATSAPP_TOKEN || process.env.WHATSAPP_API_TOKEN)) {
         token = process.env.WHATSAPP_TOKEN || process.env.WHATSAPP_API_TOKEN;
     }
 

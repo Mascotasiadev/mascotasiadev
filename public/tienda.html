@@ -57,7 +57,7 @@
             <i class="fa-solid fa-store-slash"></i>
         </div>
         <h1 class="text-xl font-bold text-slate-800">Tienda no encontrada</h1>
-        <p class="text-sm text-slate-500 mt-1 max-w-sm">Verifica que el enlace sea correcto o solicita el código QR actualizado a tu veterinaria o spa.</p>
+        <p class="text-sm text-slate-500 mt-1 max-w-sm">Verifica que el enlace sea correcto o solicita el código QR actualizado a tu veterinaria o tienda.</p>
     </div>
 
     <!-- Portal Marca Blanca -->
@@ -112,7 +112,7 @@
                         <i class="fa-solid fa-shield-halved"></i> Acceso Seguro
                     </span>
                     <h3 class="text-lg font-extrabold text-slate-900 mt-1">Mi Carnet Digital</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Consulta vacunas, recetas, citas y el estado de Pet Spa sin contraseñas.</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Consulta la ficha, placa QR y avisos de tu mascota sin contraseñas.</p>
                 </div>
                 <button onclick="cerrarModalCarnet()" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
@@ -183,7 +183,6 @@
                 .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
 
-        // PWA Install
         const esStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
         const esIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
@@ -257,6 +256,17 @@
             }
         }
 
+        function obtenerModulosActivosTienda() {
+            const m = tienda?.modulos || {};
+            const lista = [];
+            if (m.vet) lista.push({ key: 'veterinaria', label: '🏥 Veterinaria' });
+            if (m.spa) lista.push({ key: 'spa', label: '✂️ Pet Spa' });
+            if (m.shop) lista.push({ key: 'shop', label: '🛍️ Pet Shop' });
+            if (m.guarderia) lista.push({ key: 'guarderia', label: '🏡 Guardería' });
+            if (m.domicilios) lista.push({ key: 'domicilios', label: '🚐 Domicilios' });
+            return lista;
+        }
+
         function aplicaIvaTienda(gravado) {
             if (tienda?.fiscal?.responsableIva === false) return false;
             return Boolean(gravado);
@@ -312,7 +322,7 @@
                 header.className = 'sticky top-0 z-30 backdrop-blur-md bg-white/90 border-b border-slate-200';
             }
 
-            document.title = `${tienda.nombreNegocio} · Citas y Atención`;
+            document.title = `${tienda.nombreNegocio} · Atención Online`;
             document.getElementById('brand-name').textContent = tienda.nombreNegocio;
             document.getElementById('brand-slogan').textContent = b.eslogan || tienda.ciudad || '';
 
@@ -359,10 +369,40 @@
             return 'bg-slate-50 border-slate-200 text-slate-700';
         }
 
+        function htmlSugerenciasChat() {
+            const m = tienda.modulos || {};
+            const botones = [];
+            if (m.vet || m.spa || m.guarderia) {
+                botones.push({ label: '📅 Ver horarios', texto: '¿Qué horarios disponibles tienen mañana?' });
+            }
+            if (m.vet) {
+                botones.push({ label: '🏥 Agendar consulta', texto: 'Necesito una consulta veterinaria o vacuna' });
+            }
+            if (m.spa) {
+                botones.push({ label: '✂️ Precios de baño', texto: '¿Cuánto cuesta un baño para mi mascota?' });
+            }
+            if (m.shop) {
+                botones.push({ label: '🛍️ Productos y precios', texto: '¿Qué alimentos o productos tienen disponibles?' });
+            }
+            if (m.guarderia) {
+                botones.push({ label: '🏡 Guardería / Hotel', texto: '¿Cómo funciona y cuánto cuesta la guardería?' });
+            }
+            if (m.domicilios) {
+                botones.push({ label: '🚐 Servicio a domicilio', texto: '¿Tienen servicio a domicilio hoy?' });
+            }
+            return botones.slice(0, 4).map(b =>
+                `<button onclick="enviarSugerencia('${escapeHtml(b.texto)}')" class="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-brand-soft text-brand hover:opacity-80 transition cursor-pointer">${b.label}</button>`
+            ).join('');
+        }
+
         function htmlCajaChat(altura = 'h-[540px]') {
             const bienvenida = escapeHtml(tienda.branding?.mensajeBienvenida || '¡Hola! 🐾 ¿En qué podemos ayudarte hoy con tu mascota?');
-            const wappDirecto = construirEnlaceWhatsApp(`Hola ${tienda.nombreNegocio}, quisiera agendar una cita para mi mascota 🐾`);
+            const m = tienda.modulos || {};
+            const tieneCitas = Boolean(m.vet || m.spa || m.guarderia);
+            const wappDirecto = construirEnlaceWhatsApp(`Hola ${tienda.nombreNegocio}, necesito información para mi mascota 🐾`);
             const esOscuro = tienda.branding?.temaFondo === 'oscuro';
+            const subtituloIa = tieneCitas ? 'Cotiza y agenda al instante' : 'Cotiza y consulta productos al instante';
+            const placeholderInput = tieneCitas ? 'Pregunta precios o pide tu cita...' : 'Pregunta por productos, stock y precios...';
 
             return `
                 <section class="${claseTarjeta()} rounded-3xl shadow-lg overflow-hidden flex flex-col ${altura}">
@@ -375,7 +415,7 @@
                                 <p class="font-bold text-sm leading-tight">Asistente Virtual 24/7</p>
                                 <p class="text-[11px] text-white/85 flex items-center gap-1.5">
                                     <span class="w-2 h-2 rounded-full ${tienda.iaDisponible ? 'bg-emerald-300 animate-pulse' : 'bg-amber-300'}"></span>
-                                    ${tienda.iaDisponible ? 'Cotiza y agenda al instante' : 'Atención directa por WhatsApp'}
+                                    ${tienda.iaDisponible ? subtituloIa : 'Atención directa por WhatsApp'}
                                 </p>
                             </div>
                         </div>
@@ -387,9 +427,7 @@
                             ${bienvenida}
                         </div>
                         <div class="flex flex-wrap gap-1.5 pt-1">
-                            <button onclick="enviarSugerencia('¿Qué horarios disponibles tienen mañana?')" class="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-brand-soft text-brand hover:opacity-80 transition cursor-pointer">📅 Ver horarios</button>
-                            <button onclick="enviarSugerencia('¿Cuánto cuesta un baño para mi mascota?')" class="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-brand-soft text-brand hover:opacity-80 transition cursor-pointer">✂️ Precios de baño</button>
-                            <button onclick="enviarSugerencia('Necesito una consulta veterinaria')" class="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-brand-soft text-brand hover:opacity-80 transition cursor-pointer">🏥 Agendar consulta</button>
+                            ${htmlSugerenciasChat()}
                         </div>
                     </div>
 
@@ -398,7 +436,7 @@
                             <div id="turnstile-container" class="mb-2 flex justify-center"></div>
                             <form id="form-chat" onsubmit="enviarMensajePublico(event)" class="flex gap-2">
                                 <input id="chat-input" type="text" maxlength="400" autocomplete="off"
-                                    placeholder="Pregunta precios o pide tu cita..."
+                                    placeholder="${placeholderInput}"
                                     class="flex-1 rounded-xl border px-3.5 py-2.5 text-sm outline-none ring-brand ${esOscuro ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-800'}">
                                 <button id="chat-send-btn" type="submit" class="btn-brand px-4 py-2.5 rounded-xl font-bold text-sm shadow-sm transition cursor-pointer shrink-0">
                                     <i class="fa-solid fa-paper-plane"></i>
@@ -410,7 +448,7 @@
                             </div>
                         ` : `
                             <div class="text-center py-2 space-y-2">
-                                <p class="text-xs opacity-80">Escríbenos directamente a nuestro WhatsApp para confirmar tu turno.</p>
+                                <p class="text-xs opacity-80">Escríbenos directamente a nuestro WhatsApp para atenderte ahora.</p>
                                 ${wappDirecto ? `<a href="${wappDirecto}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm transition"><i class="fa-brands fa-whatsapp text-lg"></i> Hablar por WhatsApp ahora</a>` : ''}
                             </div>
                         `}
@@ -421,18 +459,19 @@
 
         function htmlCatalogo(cols = 'grid-cols-1 sm:grid-cols-2') {
             const esOscuro = tienda.branding?.temaFondo === 'oscuro';
+            const mods = obtenerModulosActivosTienda();
+            const tabsHtml = mods.length > 1
+                ? `<button onclick="cambiarFiltroModulo('todos')" data-mod="todos" class="tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold btn-brand cursor-pointer">Todos</button>` +
+                  mods.map(m => `<button onclick="cambiarFiltroModulo('${m.key}')" data-mod="${m.key}" class="tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold bg-brand-soft text-brand cursor-pointer">${m.label}</button>`).join('')
+                : (mods.length === 1 ? `<span class="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-brand-soft text-brand">${mods[0].label}</span>` : '');
+
             return `
                 <section class="space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="flex flex-wrap gap-1.5" id="tabs-modulos">
-                            <button onclick="cambiarFiltroModulo('todos')" data-mod="todos" class="tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold btn-brand cursor-pointer">Todos</button>
-                            ${tienda.modulos?.vet ? `<button onclick="cambiarFiltroModulo('veterinaria')" data-mod="veterinaria" class="tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold bg-brand-soft text-brand cursor-pointer">🏥 Veterinaria</button>` : ''}
-                            ${tienda.modulos?.spa ? `<button onclick="cambiarFiltroModulo('spa')" data-mod="spa" class="tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold bg-brand-soft text-brand cursor-pointer">✂️ Pet Spa</button>` : ''}
-                            ${tienda.modulos?.shop ? `<button onclick="cambiarFiltroModulo('shop')" data-mod="shop" class="tab-mod px-3.5 py-1.5 rounded-full text-xs font-bold bg-brand-soft text-brand cursor-pointer">🛍️ Pet Shop</button>` : ''}
-                        </div>
+                        <div class="flex flex-wrap gap-1.5" id="tabs-modulos">${tabsHtml}</div>
                         <div class="relative sm:w-56">
                             <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs opacity-50"></i>
-                            <input type="text" oninput="filtrarTextoCatalogo(this.value)" placeholder="Buscar servicio..."
+                            <input type="text" oninput="filtrarTextoCatalogo(this.value)" placeholder="Buscar..."
                                 class="w-full rounded-xl border pl-8 pr-3 py-1.5 text-xs outline-none ring-brand ${esOscuro ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-800'}">
                         </div>
                     </div>
@@ -446,7 +485,9 @@
             if (!grid) return;
 
             const todos = tienda.catalogo || [];
+            const permitidos = new Set(obtenerModulosActivosTienda().map(m => m.key));
             const items = todos.filter(item => {
+                if (permitidos.size > 0 && !permitidos.has(item.modulo)) return false;
                 const okMod = filtroModulo === 'todos' || item.modulo === filtroModulo;
                 const okTxt = !busquedaCatalogo || `${item.nombre} ${item.descripcionCorta || ''}`.toLowerCase().includes(busquedaCatalogo);
                 return okMod && okTxt;
@@ -457,7 +498,7 @@
                     <div class="col-span-full ${claseTarjeta()} rounded-2xl p-8 text-center">
                         <i class="fa-solid fa-sparkles text-brand text-xl mb-2"></i>
                         <p class="text-sm font-bold">Pregunta en nuestro chat por precios y disponibilidad</p>
-                        <p class="text-xs opacity-70 mt-1">Nuestro asistente te cotiza y agenda al instante.</p>
+                        <p class="text-xs opacity-70 mt-1">Nuestro asistente te cotiza y orienta al instante.</p>
                     </div>
                 `;
                 return;
@@ -467,7 +508,8 @@
                 veterinaria: '🏥 Clínica',
                 spa: '✂️ Pet Spa',
                 shop: '🛍️ Tienda',
-                guarderia: '🏡 Guardería'
+                guarderia: '🏡 Guardería',
+                domicilios: '🚐 Domicilios'
             };
 
             grid.innerHTML = items.map(item => {
@@ -509,6 +551,11 @@
         function montarDistribucion() {
             const layout = document.getElementById('portal-layout');
             const dist = tienda.branding?.distribucion || 'boutique_tarjetas';
+            const m = tienda.modulos || {};
+            const tieneCitas = Boolean(m.vet || m.spa || m.guarderia);
+            const fallbackEslogan = tieneCitas
+                ? 'Agenda citas, consulta precios y resuelve dudas al instante.'
+                : 'Consulta productos, precios y disponibilidad al instante.';
 
             if (dist === 'chat_directo') {
                 layout.innerHTML = `
@@ -516,7 +563,7 @@
                         ${htmlCajaChat('h-[580px]')}
                         <details class="${claseTarjeta()} rounded-2xl p-4">
                             <summary class="font-bold text-sm cursor-pointer flex items-center justify-between">
-                                <span><i class="fa-solid fa-list-ul text-brand mr-2"></i>Ver lista de servicios y precios</span>
+                                <span><i class="fa-solid fa-list-ul text-brand mr-2"></i>Ver lista de precios y disponibilidad</span>
                                 <i class="fa-solid fa-chevron-down text-xs opacity-60"></i>
                             </summary>
                             <div class="mt-4">${htmlCatalogo('grid-cols-1 sm:grid-cols-2')}</div>
@@ -547,7 +594,7 @@
                             <div class="relative z-10 max-w-2xl space-y-2">
                                 <span class="inline-block text-[11px] font-bold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full">Atención Rápida Online</span>
                                 <h2 class="text-2xl sm:text-3xl font-extrabold leading-tight">${escapeHtml(tienda.nombreNegocio)}</h2>
-                                <p class="text-sm text-white/90">${escapeHtml(tienda.branding?.eslogan || 'Agenda citas, consulta precios y resuelve dudas al instante.')}</p>
+                                <p class="text-sm text-white/90">${escapeHtml(tienda.branding?.eslogan || fallbackEslogan)}</p>
                             </div>
                         </div>
 
@@ -594,11 +641,13 @@
             if (!item) return;
             const input = document.getElementById('chat-input');
             if (!input) {
-                const url = construirEnlaceWhatsApp(`Hola, me gustaría agendar o consultar sobre: ${item.nombre}`);
+                const url = construirEnlaceWhatsApp(`Hola, me gustaría consultar sobre: ${item.nombre}`);
                 if (url) window.open(url, '_blank', 'noopener,noreferrer');
                 return;
             }
-            input.value = `Hola, quiero información y horarios para: ${item.nombre}`;
+            input.value = item.requiereCita
+                ? `Hola, quiero información y horarios para: ${item.nombre}`
+                : `Hola, quiero información y disponibilidad de: ${item.nombre}`;
             input.focus();
             input.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }

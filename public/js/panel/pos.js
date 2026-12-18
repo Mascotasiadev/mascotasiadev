@@ -1,5 +1,5 @@
 /**
- * Módulo de Caja POS, Venta por Gramos, Cierres de Caja y Comisiones de Equipo
+ * Módulo Camaleón de Caja POS, Venta por Gramos, Cierres de Caja y Comisiones de Equipo
  */
 window.PosState = {
     turnoAbierto: null,
@@ -9,10 +9,64 @@ window.PosState = {
     carrito: []
 };
 
+function obtenerModulosPosActivos() {
+    const mod = window.PanelState.currentTenant?.modulos || {};
+    const activos = [];
+    if (mod.vet) activos.push('veterinaria');
+    if (mod.spa) activos.push('spa');
+    if (mod.shop) activos.push('shop');
+    if (mod.guarderia) activos.push('guarderia');
+    if (mod.domicilios) activos.push('domicilios');
+    return activos;
+}
+
 function obtenerTasaIvaPos() {
     const t = window.PanelState.currentTenant;
     if (t?.fiscal?.responsableIva === false) return 0;
     return t?.pais === 'CO' ? 19 : 15;
+}
+
+function sincronizarPosPorModulos() {
+    const activos = obtenerModulosPosActivos();
+    const setActivos = new Set(activos);
+    const sel = document.getElementById('pos-filter-mod');
+
+    if (sel) {
+        Array.from(sel.options).forEach(opt => {
+            if (opt.value === 'todos') {
+                opt.hidden = false;
+                opt.disabled = false;
+            } else {
+                const visible = setActivos.size === 0 || setActivos.has(opt.value);
+                opt.hidden = !visible;
+                opt.disabled = !visible;
+            }
+        });
+        if (sel.value !== 'todos' && setActivos.size > 0 && !setActivos.has(sel.value)) {
+            sel.value = 'todos';
+        }
+    }
+
+    renderizarCatalogoPos();
+    renderizarCarritoPos();
+}
+
+function asegurarAvisoCajaCerrada(abierta) {
+    const btnCobrar = document.getElementById('btn-cobrar-pos');
+    if (!btnCobrar || !btnCobrar.parentElement) return;
+
+    let hint = document.getElementById('pos-closed-hint');
+    if (!hint) {
+        hint = document.createElement('div');
+        hint.id = 'pos-closed-hint';
+        hint.className = 'bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 text-[11px] text-amber-900 flex items-center justify-between gap-2';
+        hint.innerHTML = `
+            <span><i class="fa-solid fa-lock text-amber-600 mr-1.5"></i><strong>Caja cerrada.</strong> Abre tu turno para cobrar.</span>
+            <button type="button" onclick="abrirModalAbrirCaja()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-2.5 py-1 rounded-lg text-[10px] shrink-0 cursor-pointer">Abrir ahora</button>
+        `;
+        btnCobrar.parentElement.insertBefore(hint, btnCobrar);
+    }
+    hint.classList.toggle('hidden', Boolean(abierta));
 }
 
 function cerrarModalPos(id) {
@@ -48,8 +102,7 @@ async function cargarPos() {
 
         pintarEstadoTurnoPos();
         poblarSelectorMascotasPos();
-        renderizarCatalogoPos();
-        renderizarCarritoPos();
+        sincronizarPosPorModulos();
         renderizarVentasRecientesPos();
     } catch (_) {
         toast('Error cargando Caja POS', 'error');
@@ -64,6 +117,8 @@ function pintarEstadoTurnoPos() {
     const btnMov = document.getElementById('btn-mov-caja');
     const btnCerrar = document.getElementById('btn-cerrar-caja');
     const kpis = document.getElementById('pos-kpis-turno');
+
+    asegurarAvisoCajaCerrada(Boolean(turno));
 
     if (turno) {
         badge.className = 'px-3 py-2 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-extrabold flex items-center gap-2';
@@ -127,15 +182,19 @@ function renderizarCatalogoPos() {
     const q = (document.getElementById('pos-search')?.value || '').trim().toLowerCase();
     const mod = document.getElementById('pos-filter-mod')?.value || 'todos';
     const iva = obtenerTasaIvaPos();
+    const setActivos = new Set(obtenerModulosPosActivos());
+    const shopActivo = window.PanelState.currentTenant?.modulos?.shop !== false;
+
     const items = (window.PanelState.catalogItems || []).filter(it => {
         if (it.activo === false) return false;
+        if (setActivos.size > 0 && !setActivos.has(it.modulo)) return false;
         const okMod = mod === 'todos' || it.modulo === mod;
         const txt = `${it.nombre} ${it.sku || ''} ${(it.sinonimos || []).join(' ')}`.toLowerCase();
         return okMod && (!q || txt.includes(q));
     });
 
     if (!items.length) {
-        grid.innerHTML = '<div class="col-span-full bg-white border border-slate-200 rounded-2xl p-8 text-center text-xs text-slate-400">Sin ítems encontrados. Agrégalos en Catálogo 360°.</div>';
+        grid.innerHTML = '<div class="col-span-full bg-white border border-slate-200 rounded-2xl p-8 text-center text-xs text-slate-400">Sin ítems encontrados en tus líneas activas. Agrégalos en Precios y Stock.</div>';
         return;
     }
 
@@ -143,7 +202,7 @@ function renderizarCatalogoPos() {
         const cobraIvaItem = iva > 0 && Boolean(it.impuestoAplicable);
         const pvp = cobraIvaItem ? it.precio * (1 + iva / 100) : it.precio;
         const esProd = it.tipo === 'producto';
-        const esFracc = esProd && Boolean(it.inventario?.esFraccionado);
+        const esFracc = shopActivo && esProd && Boolean(it.inventario?.esFraccionado);
         const stock = it.inventario?.stockActual ?? 0;
         const stockMin = it.inventario?.stockMinimo ?? 3;
         const gramos = it.inventario?.gramosDisponibles ?? 0;
